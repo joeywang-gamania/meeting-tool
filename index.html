@@ -1,1384 +1,557 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>🎙️ 會議即時翻譯與紀錄</title>
 <link rel="icon" href="data:,">
+<!-- 會議錄音頁（T20）：部署在 GitHub，檔名 index.html。要從公司會議頁（?page=meet）開啟，這裡不放任何金鑰或連線碼 -->
 <style>
-:root{
-  --bg:#070b14; --card:#121b30; --card2:#0d1526; --line:#22345e; --line2:#1a2947;
-  --tx:#e2e8f0; --tx2:#9fb0c9; --tx3:#6b7d99;
-  --mine:#5b9bd5; --mine-bg:#12283f; --mine-line:#28527a;
-  --theirs:#e0a94a; --theirs-bg:#2e2413; --theirs-line:#6b5320;
-  --ok:#3fa877; --warn:#d9a13b; --err:#d75a49;
-  --btn:#1f8a5a; --btn-h:#25a86e; --stop:#b3392c; --stop-h:#cc4132;
-}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{
-  margin:0; background:var(--bg); color:var(--tx);
-  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
-  font-size:15px; line-height:1.7; -webkit-font-smoothing:antialiased;
-}
-.wrap{max-width:1200px;margin:0 auto;padding:18px 16px 48px;display:flex;flex-direction:column;gap:16px}
-.hidden{display:none !important}
-.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
-     background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
-.top h1{margin:0;font-size:19px;font-weight:700;color:#cfe0f5;display:flex;align-items:center;gap:8px}
-.top .tag{font-size:11.5px;color:var(--tx3);margin-top:2px}
-.links{display:flex;gap:8px;flex-wrap:wrap}
-.lnk{padding:8px 13px;background:#1a2340;border:1px solid #2c3a5e;border-radius:8px;
-     font-size:12.5px;font-weight:700;color:#dbe6f5;text-decoration:none;transition:.15s}
-.lnk:hover{background:#222d52}
-.lnk:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mine);outline-offset:2px}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.panel-h{padding:12px 16px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:700;
-         display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.panel-b{padding:16px}
-.setup{display:flex;flex-direction:column;gap:18px}
-.fieldset{display:flex;flex-direction:column;gap:9px}
-.lab{font-size:12.5px;font-weight:700;color:var(--tx2);letter-spacing:.03em}
-.hint{font-size:12px;color:var(--tx3);line-height:1.6}
-.modes{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.mode{
-  background:var(--card2);
-  border:1.5px solid var(--line2);
-  border-radius:10px;
-  padding:14px 16px;
-  cursor:pointer;
-  transition:.15s;
-  display:flex;
-  flex-direction:column;
-  gap:5px;
-  text-align:left;
-  color:inherit;
-  font-family:inherit;
-}
-.mode:hover{border-color:#33507f}
-.mode[aria-pressed="true"]{border-color:var(--mine);background:var(--mine-bg)}
-.mode b{
-  font-size:15px;
-  font-weight:700;
-  color:#cfe0f5; 
-}
-.mode span{font-size:12px;color:var(--tx3);line-height:1.6}
-input[type=text],select{
-  background:var(--card2);border:1px solid var(--line2);border-radius:8px;color:var(--tx);
-  padding:10px 12px;font-size:14px;font-family:inherit;width:100%}
-.row2{display:grid;gap:11px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.btn{border:0;border-radius:10px;padding:13px 18px;font-size:15px;font-weight:700;
-     font-family:inherit;cursor:pointer;transition:.15s;color:#fff}
-.btn-go{background:var(--btn)} .btn-go:hover:not(:disabled){background:var(--btn-h)}
-.btn-stop{background:var(--stop)} .btn-stop:hover:not(:disabled){background:var(--stop-h)}
-.btn-alt{background:#1a2340;border:1px solid #2c3a5e;color:#dbe6f5;font-size:13px;padding:10px 14px}
-.btn-alt:hover:not(:disabled){background:#222d52}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.ctrls{display:flex;gap:11px;flex-wrap:wrap}
-.ctrls .btn-go,.ctrls .btn-stop{flex:1 1 200px}
-.msg{border-radius:10px;padding:13px 16px;font-size:13px;line-height:1.65;display:flex;gap:10px;align-items:flex-start}
-.msg-err{background:#2b1210;border:1px solid #6e2a22;color:#f0bdb5}
-.msg-warn{background:#2a2211;border:1px solid #6b5320;color:#f0dcb0}
-.msg-info{background:#111e33;border:1px solid #2a4368;color:#c4d6ee}
-.msg b{color:#fff}
-.live{display:grid;gap:16px;grid-template-columns:minmax(0,2fr) minmax(260px,1fr)}
-@media(max-width:900px){.live{grid-template-columns:1fr}}
-#feed{height:58vh;min-height:320px;overflow-y:auto;scroll-behavior:smooth;
-      padding:14px;display:flex;flex-direction:column;gap:11px}
-.turn{border-radius:10px;padding:11px 13px;display:flex;flex-direction:column;gap:6px;
-      border:1px solid;animation:fadein .18s ease-out}
-@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.turn{animation:none}}
-.turn.mine{background:var(--mine-bg);border-color:var(--mine-line)}
-.turn.theirs{background:var(--theirs-bg);border-color:var(--theirs-line)}
-.turn.interim{opacity:.72;border-style:dashed}
-.turn-h{display:flex;align-items:center;gap:8px;font-size:11px}
-.who{font-weight:700;padding:1px 7px;border-radius:4px;letter-spacing:.03em}
-.turn.mine .who{background:#1e3a5c;color:#9dc6ee}
-.turn.theirs .who{background:#4a3a17;color:#e8c489}
-.ts{color:var(--tx3);font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
-.orig{font-size:14.5px;color:var(--tx)}
-.tran{font-size:14.5px;color:#fff;padding-left:11px;border-left:2px solid;line-height:1.65}
-.turn.mine .tran{border-color:var(--mine)}
-.turn.theirs .tran{border-color:var(--theirs)}
-.empty{margin:auto;text-align:center;color:var(--tx3);font-size:13.5px;padding:40px 20px}
-.stats{display:flex;flex-direction:column;gap:0}
-.stat{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
-      padding:10px 16px;border-bottom:1px solid var(--line2);font-size:13px}
-.stat:last-child{border-bottom:0}
-.stat span:first-child{color:var(--tx3);font-size:12.5px}
-.stat span:last-child{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:700}
-.conn{display:flex;align-items:center;gap:7px;font-size:12.5px}
-.dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
-.dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(63,168,119,.18)}
-.dot.wait{background:var(--warn);animation:blink 1.1s infinite}
-.dot.off{background:var(--err)}
-@keyframes blink{50%{opacity:.3}}
-@media(prefers-reduced-motion:reduce){.dot.wait{animation:none}}
-#tasks{display:flex;flex-direction:column;gap:9px;padding:14px;max-height:32vh;overflow-y:auto}
-.task{background:#221c0e;border:1px solid #5c4a1c;border-radius:9px;padding:10px 12px;
-      display:flex;flex-direction:column;gap:5px}
-.task-n{font-size:13px;font-weight:700;color:#f0d190}
-.task-m{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:#c0a468}
-#share{position:fixed;inset:0;background:#04070e;z-index:60;display:flex;flex-direction:column}
-.share-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;
-           padding:10px 18px;border-bottom:1px solid #16223c;flex-wrap:wrap}
-.share-bar .t{font-size:14px;font-weight:700;color:#a8c2e0}
-.share-cols{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#16223c;min-height:0}
-@media(max-width:760px){.share-cols{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
-.share-col{background:#04070e;display:flex;flex-direction:column;min-height:0}
-.share-col-h{padding:9px 20px;font-size:12.5px;font-weight:700;letter-spacing:.06em;border-bottom:1px solid #16223c}
-.share-col-b{flex:1;overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px;justify-content:flex-end}
-.share-line{font-size:var(--sharesize,30px);line-height:1.45;font-weight:500}
-.share-line.dim{opacity:.4}
-.sizer{display:flex;align-items:center;gap:6px}
-.sizer button{width:30px;height:30px;border-radius:7px;border:1px solid #2c3a5e;background:#1a2340;
-              color:#dbe6f5;font-size:15px;cursor:pointer;font-family:inherit}
-.done-links{display:flex;flex-direction:column;gap:10px}
-.doclink{display:inline-flex;align-items:center;gap:8px;background:#12331f;border:1px solid #2c6b45;
-         border-radius:9px;padding:12px 16px;color:#a8e8c4;text-decoration:none;font-weight:700;font-size:14px}
-.doclink:hover{background:#174229}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#070b14;color:#e2e8f0;font:15px/1.7 "Helvetica Neue",Helvetica,Arial,"Microsoft JhengHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 48px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:20px}h2{margin:0;font-size:15px}
+.card{background:#121b30;border:1px solid #22345e;border-radius:12px;padding:16px 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
+.hint{color:#94a3b8;font-size:13.5px}.good{color:#73fc97}.bad{color:#ff8a9b}.wait{color:#fef08a}
+label{display:block;font-weight:700;margin-bottom:6px}
+input[type=text]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #22345e;background:#0d1526;color:#e2e8f0;font:inherit}
+button{padding:10px 18px;border-radius:10px;border:1px solid #22345e;background:#1a2542;color:#e2e8f0;font:inherit;font-weight:700;cursor:pointer}
+button.main{background:#2563eb;border-color:#2563eb;color:#fff}button.stop{background:#b3392c;border-color:#b3392c;color:#fff}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible{outline:2px solid #7dcaea;outline-offset:2px}
+.modes{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.mode{text-align:left;font-weight:400;background:#0d1526}.mode b{display:block}.mode[aria-pressed=true]{border-color:#7dcaea;background:#12283f}
+.msg{border-radius:10px;padding:11px 15px;border:1px solid #22345e;background:#111e33}.msg.bad{border-color:#6e2a22;background:#2b1210;color:#f0bdb5}.msg.wait{border-color:#6b5320;background:#2a2211;color:#f0dcb0}
+.live{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 270px}@media(max-width:860px){.live{grid-template-columns:1fr}}
+#feed{height:60vh;min-height:320px;overflow-y:auto;display:flex;flex-direction:column}#feed>:first-child{margin-top:auto}
+.line{padding:10px 0;border-bottom:1px solid #1a2744}.line .head{font-size:12.5px;color:#94a3b8}.line .zh{font-size:18px;line-height:1.55}.line .orig{color:#94a3b8;font-size:14px}.line.now .zh,.line.now .orig{opacity:.8}
+.line.gap{color:#fef08a;font-size:14px}
+.stat{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #1a2744;font-size:14px}.stat:last-child{border:0}.stat span:first-child{color:#94a3b8}.stat b{text-align:right}
+.meter{height:8px;border-radius:4px;background:#0d1526;overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;width:0;background:#73fc97}
+#big{position:fixed;inset:0;z-index:9;background:#04070e;padding:24px 5vw;display:flex;flex-direction:column}#bigList{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}#bigList>:first-child{margin-top:auto}#bigList p{margin:0 0 18px;font-size:var(--big,38px);line-height:1.45}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:#94a3b8;font-weight:400}th,td{padding:7px 8px;border-bottom:1px solid #1a2744;vertical-align:top}
+a{color:#7dcaea}ol{margin:0;padding-left:22px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top">
-    <div>
-      <h1><span>🎙️</span> 會議即時翻譯與紀錄</h1>
+  <div class="row between"><h1>🎙️ 會議即時翻譯與紀錄</h1><span id="link" class="wait" role="status">連接公司頁面中…</span></div>
+  <div id="msgs" style="display:flex;flex-direction:column;gap:8px"></div>
+
+  <section id="setup" class="card" style="display:flex;flex-direction:column;gap:16px">
+    <div class="modes" role="group" aria-label="會議形式">
+      <button type="button" class="mode" id="mode-room" aria-pressed="true"><b>🏢 實體會議</b><span class="hint">用麥克風收音</span></button>
+      <button type="button" class="mode" id="mode-online" aria-pressed="false"><b>💻 線上會議</b><span class="hint">麥克風收我方，瀏覽器分頁收對方。請戴耳機</span></button>
     </div>
-    <div class="links">
-      <a class="lnk" id="lnk-back" href="#" target="_top">↩ 返回專案追蹤</a>
-      <a class="lnk" id="lnk-gloss" href="#" target="_blank" rel="noopener">📖 開啟術語庫</a>
-    </div>
-  </div>
-  <div id="msgs" style="display:flex;flex-direction:column;gap:10px"></div>
-  <section id="scr-setup" class="panel">
-    <div class="panel-h"><span>⚙️ 會議設定</span></div>
-    <div class="panel-b setup">
-      <div class="fieldset">
-        <div class="lab">會議形式</div>
-        <div class="modes" role="group" aria-label="會議形式">
-          <button type="button" class="mode" id="mode-onsite" aria-pressed="true" onclick="App.setMode('onsite')">
-            <b>🏢 實體會議</b>
-            <span>用麥克風收音，語言由 AI 自動判斷。</span>
-          </button>
-          <button type="button" class="mode" id="mode-online" aria-pressed="false" onclick="App.setMode('online')">
-            <b>💻 線上會議</b>
-            <span>麥克風收我方、分頁音訊收對方。來源即身分，說話者標記 100% 準確。</span>
-          </button>
-        </div>
-      </div>
-
-
-      <div id="online-note" class="msg msg-warn hidden">
-        <div>
-          <b>線上會議必須把會議開在瀏覽器分頁裡</b>，不能用桌面版 App。<br>
-          Google Meet、Teams 網頁版、Zoom 的 <code>app.zoom.us</code> 都可以。<br>
-          按下開始後，Chrome 會請你選擇畫面來源 —— 請選<b>「分頁」</b>並務必勾選 <b>「同時分享分頁音訊」</b>，否則收不到對方聲音。
-        </div>
-      </div>
-
-
-      <div class="fieldset">
-        <div class="lab">會議主題</div>
-        <input type="text" id="in-topic" placeholder="例：2026 Q4 改版排程確認" autocomplete="off">
-        <div class="hint">會寫進會議紀錄 Doc 的標題，方便同一天多場會議區分。</div>
-      </div>
-      <div class="fieldset">
-        <div class="lab">語言</div>
-        <div class="row2">
-          <div>
-            <div class="hint" style="margin-bottom:5px">我方</div>
-            <select id="in-mine">
-              <option value="zh-TW">繁體中文</option>
-              <option value="en-US">English</option>
-              <option value="ko-KR">한국어</option>
-            </select>
-          </div>
-          <div>
-            <div class="hint" style="margin-bottom:5px">對方</div>
-            <select id="in-theirs">
-              <option value="ko-KR">한국어</option>
-              <option value="en-US">English</option>
-              <option value="ja-JP">日本語</option>
-              <option value="zh-TW">繁體中文</option>
-            </select>
-          </div>
-        </div>
-      </div>
-      <div class="ctrls">
-        <button type="button" class="btn btn-go" id="btn-start" onclick="App.start()">▶️ 開始收音</button>
-      </div>
-      <div class="hint" id="setup-hint">會全程錄音作為備份。首次使用時瀏覽器會要求麥克風權限。</div>
-    </div>
+    <div id="online-note" class="msg wait" hidden>會議要開在 Chrome 分頁裡（Meet、Teams 或 Zoom 網頁版）。按開始後選「分頁」，並打開<b>「分享分頁音訊」</b>，否則收不到對方的聲音。</div>
+    <div><label for="topic">會議主題</label><input type="text" id="topic" placeholder="例：改版排程確認" autocomplete="off"></div>
+    <div class="row"><button type="button" class="main" id="start" disabled>開始收音</button><button type="button" id="test">用錄音檔測試</button><input type="file" id="file" accept="audio/*,video/webm" hidden><span class="hint">錄音檔測試會照原速播放，用來比較每次改版的字幕速度與完整度。</span></div>
   </section>
-  <section id="scr-live" class="hidden">
-    <div class="ctrls" style="margin-bottom:16px">
-      <button type="button" class="btn btn-stop" id="btn-stop" onclick="App.stop()">⏹️ 結束並生成紀錄</button>
-      <button type="button" class="btn btn-alt" id="btn-pause" onclick="App.togglePause()">⏸️ 暫停</button>
-      <button type="button" class="btn btn-alt" onclick="App.openShare()">🖥️ 共享畫面模式</button>
-      <button type="button" class="btn btn-alt" onclick="App.downloadTranscript()">⬇️ 下載逐字稿</button>
-    </div>
+
+  <section id="live" hidden>
+    <div class="row" style="margin-bottom:14px"><button type="button" class="stop" id="stop">結束並整理紀錄</button><button type="button" id="pause">暫停</button><button type="button" id="copy-view">複製觀看連結</button><button type="button" id="open-big">大字幕</button></div>
     <div class="live">
-      <div class="panel">
-        <div class="panel-h">
-          <span>💬 即時逐字稿</span>
-          <span class="conn"><span class="dot wait" id="rec-dot"></span><span id="rec-txt">準備中…</span></span>
-        </div>
-        <div id="feed"><div class="empty">等待第一句發言…</div></div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
-        <div class="panel">
-          <div class="panel-h"><span>📡 連線狀態</span></div>
-          <div class="stats">
-            <div class="stat"><span>我方通道</span><span class="conn"><span class="dot off" id="dot-mine"></span><span id="st-mine" style="font-weight:400;font-family:inherit">—</span></span></div>
-            <div class="stat" id="row-theirs"><span>對方通道</span><span class="conn"><span class="dot off" id="dot-theirs"></span><span id="st-theirs" style="font-weight:400;font-family:inherit">—</span></span></div>
-            <div class="stat"><span>已收錄</span><span id="st-time">00:00</span></div>
-            <div class="stat"><span>句數</span><span id="st-turns">0</span></div>
-            <div class="stat"><span>術語庫</span><span id="st-gloss">—</span></div>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="panel-h"><span>📝 會後彙整待辦</span></div>
-          <div id="tasks"><div class="empty" style="padding:24px 12px">會議結束後自動彙整</div></div>
-        </div>
+      <div class="card" id="feed" aria-live="off"><p class="hint" id="empty">等待第一句發言…</p></div>
+      <div class="card">
+        <h2 id="rec" class="good">● 錄音中</h2><div class="meter" aria-hidden="true"><i id="level"></i></div>
+        <div class="stat"><span>時間</span><b id="s-time">00:00</b></div>
+        <div class="stat"><span>即時字幕</span><b id="s-live">連線中</b></div>
+        <div class="stat"><span>譯文延遲</span><b id="s-lag">—</b></div>
+        <div class="stat"><span>換線</span><b id="s-turn">0 次</b></div>
+        <div class="stat"><span>正式紀錄</span><b id="s-seg">—</b></div>
+        <div class="stat"><span>術語庫</span><b id="s-term">—</b></div>
+        <p class="hint" style="margin:12px 0 0">字幕求快，可能有錯。正式紀錄會用錄音重新整理。</p>
       </div>
     </div>
   </section>
-  <section id="scr-done" class="panel hidden">
-    <div class="panel-h"><span>✅ 會議紀錄</span></div>
-    <div class="panel-b" style="display:flex;flex-direction:column;gap:16px">
-      <div id="done-status" class="msg msg-info">正在產生會議紀錄…</div>
-      <div class="done-links" id="done-links"></div>
-      <div class="ctrls">
-        <button type="button" class="btn btn-alt" onclick="App.downloadTranscript()">⬇️ 下載逐字稿</button>
-        <button type="button" class="btn btn-alt" id="btn-dl-audio" onclick="App.downloadAudio()">⬇️ 下載錄音備份</button>
-        <button type="button" class="btn btn-alt" id="btn-retry" onclick="App.finalize()">🔄 重試建檔</button>
-        <button type="button" class="btn btn-alt" onclick="location.reload()">🆕 開始新會議</button>
-      </div>
-    </div>
+
+  <section id="done" class="card" hidden style="display:flex;flex-direction:column;gap:14px">
+    <h2>會議紀錄</h2><ol id="steps"></ol><div id="result"></div>
+    <div class="row"><button type="button" class="main" id="retry" hidden>重試</button><button type="button" id="dl-text">下載逐字稿</button><button type="button" id="dl-audio">下載錄音</button><button type="button" id="again" hidden>開始新會議</button></div>
+    <p class="hint" id="numbers" style="margin:0"></p>
   </section>
 </div>
-<div id="share" class="hidden">
-  <div class="share-bar">
-    <span class="t" id="share-title">會議即時翻譯</span>
-    <div style="display:flex;align-items:center;gap:12px">
-      <span class="conn"><span class="dot wait" id="share-dot"></span><span id="share-st" style="font-size:12px;color:#8fa6c4">—</span></span>
-      <div class="sizer">
-        <button type="button" onclick="App.shareSize(-4)" aria-label="縮小字級">−</button>
-        <button type="button" onclick="App.shareSize(4)" aria-label="放大字級">＋</button>
-      </div>
-      <button type="button" class="btn btn-alt" onclick="App.closeShare()">✕ 離開共享模式</button>
-    </div>
-  </div>
-  <div class="share-cols">
-    <div class="share-col">
-      <div class="share-col-h" style="color:#e8c489">🇰🇷 한국어</div>
-      <div class="share-col-b" id="share-a"></div>
-    </div>
-    <div class="share-col">
-      <div class="share-col-h" style="color:#9dc6ee">🇹🇼 繁體中文</div>
-      <div class="share-col-b" id="share-b"></div>
-    </div>
-  </div>
-</div>
+<div id="big" hidden><div class="row" style="justify-content:flex-end"><button type="button" id="big-less" aria-label="縮小">−</button><button type="button" id="big-more" aria-label="放大">＋</button><button type="button" id="close-big">關閉</button></div><div id="bigList"></div></div>
+
 <script>
-const SHARE_CHANNEL_NAME = "meeting_live_share_channel";
-
 "use strict";
-/* ============================================================================
-   設定區 —— 部署時只需要改這一段
-   ============================================================================ */
-var CONFIG = {
-  GAS_URL: "https://script.google.com/macros/s/AKfycbzntJ33wOyOElIRPyUtPNnM8FEBFSYFhQF3rUTEIQ8v3EymO57fdJgtDoKFJIt9emw7/exec",
-
-  API_TOKEN: "ec8cc2d53bbf40948dab0e59d0c444ccde2982c0",
-
-  MODEL: "gemini-3.1-flash-live-preview",
-  OUTPUT_MODE: "AUDIO",
-  BACK_URL:    "https://script.google.com/a/macros/gamania.com/s/AKfycbzntJ33wOyOElIRPyUtPNnM8FEBFSYFhQF3rUTEIQ8v3EymO57fdJgtDoKFJIt9emw7/exec",
-  GLOSSARY_URL:"https://docs.google.com/spreadsheets/d/1eC_TeMNOfSXbhMcvqBaxdXdekn0v2Zu7nklTShVn0bE/edit?gid=0#gid=0",
-  WS_BASE: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained",
-  TOKEN_REFRESH_MS: 24 * 60 * 1000,  
-  RECONNECT_BASE_MS: 800,
-  RECONNECT_MAX_MS: 15000,
-  LS_KEY: "meetingTool.draft.v2"
+/* ===== 設定 ===== */
+const CFG = {
+  WS: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained",
+  RATE: 16000, FRAME: 1600,        // 聲音每 0.1 秒一包
+  BLOCK: 100,                      // 每 10 秒存進瀏覽器一次
+  SEG: 18, OVERLAP: 1,             // 正式紀錄每 18 塊（3 分鐘）一段，前後各多帶 1 塊（10 秒），接縫才不會漏字
+  ROTATE_MS: 8.5 * 60000,          // Google 約 10 分鐘會切斷連線，提早接好新線再換
+  DRAIN_MS: 8000,                  // 換線後，舊線再留幾秒把剩下的譯文收完
+  PENDING_MAX: 900,                // 斷線時最多暫存 90 秒聲音，連上後補送
+  RESEND: 20,                      // 意外斷線時，重送最後 2 秒
+  SILENT_MS: 25000,                // 有人說話卻這麼久沒有字幕，就主動換線
+  SPEECH: 0.006,                   // 音量超過這個值算有人說話
+  LANGS: ["ko-KR", "cmn-Hant-TW", "en-US"],
+  BRIDGE: location.hostname === "localhost" ? /^http:\/\/(localhost|127\.0\.0\.1):\d+$/ : /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/
 };
-var LANG_NAME = {
-  "zh-TW":"繁體中文", "ko-KR":"韓文", "en-US":"英文", "ja-JP":"日文"
+const S2T = ["万与丑专业丛东丝丢两严丧个丰临为丽举么义乌乐乔习乡书买乱争于亏云亘亚产亩亲亵亸亿仅仆从仑仓仪们价众优伙会伛伞伟传伡伣伤伥伦伧伪伫体佣佥侠侣侥侦侧侨侩侪侬侭俣俦俨俩俪俫俭债倾偬偻偾偿傤傥傧储傩僞儿兑兖党兰关兴兹养兽冁内冈册写军农冯冲决况冻净凄准凉减凑凛凤凫凭凯凶击凿刍划刘则刚创删别刬刭刹刽刾刿剀剂剐剑剥剧劝办务劢动励劲劳势勋勚匀匦匮区医华协单卖占卢卤卧卫却卺厂厅历厉压厌厍厐厕厘厢厣厦厨厩厮县叁参叆叇双发变叙叠叶号叹叽吁吓吕吗吨听启吴呐呒呓呕呖呗员呙呛呜咏咙咛咝咤咨咸响哑哒哓哔哕哗哙哜哝哟唛唝唠唡唢唤啓啧啬啭啮啯啰啴啸喫喷喽喾嗫嗳嘘嘤嘱噜嚣团园囱围囵国图圆圣圹场坏块坚坛坜坝坞坟坠垄垅垆垒垦垩垫垭垯垱垲垴埘埙埚堑堕塆墙壮声壳壶壸处备复够头夸夹夺奁奂奋奖奥妆妇妈妩妪妫姗姹娄娅娆娇娈娱娲娴婳婴婵婶媪媭嫒嫔嫱嫺嬀嬷孙学孪宁宝实宠审宪宫宽宾寝对寻导寿将尔尘尝尧尴尸尽层屃屉届属屡屦屿岁岂岖岗岘岚岛岩岭岳岽岿峃峄峡峣峤峥峦峯崂崃崄崭嵘嵚嵝巅巩巯币帅师帏帐帘帜带帧帮帱帻帼幂并幺广庄庆庐庑库应庙庞废庼廪开异弃弑张弥弪弯弹强归当录彟彦彨彻径徕忆忏忧忾怀态怂怃怄怅怆怜总怼怿恋恒恳恶恸恹恺恻恼恽悦悫悬悭悮悯惊惧惨惩惫惬惭惮惯愠愤愦愿慑慭懑懒懔戆戋戏戗战戬戯户扑执扩扪扫扬扰抚抛抟抠抡抢护报担拟拢拣拥拦拧拨择挂挚挛挜挝挞挟挠挡挢挣挤挥挦捝捞损捡换捣据掳掴掷掸掺掼揽揾揿搀搁搂搄搅携摄摅摆摇摈摊撄撑撵撷撸撺擜擞攒敌敚敛敩数斋斓斗斩断无旧时旷旸昙昵昼昽显晋晒晓晔晕晖暂暧术朴机杀杂权杠条来杨杩杰极构枞枢枣枥枧枨枪枫枭柜柠柽栀栅标栈栉栊栋栌栎栏树栖样栾桠桡桢档桤桥桦桧桨桩桪梦梼梾梿检棁棂棱椁椝椟椠椢椤椫椭椮楼榄榅榇榈榉榝槚槛槟槠樑横樯樱橥橱橹橼檐檩欢欤欧歼殁殇残殒殓殚殡殴毁毂毕毙毡毵氇气氢氩氲汇汉污汤汹沄沟没沣沤沥沦沧沨沩沪泄泞泪泶泷泸泺泻泼泽泾洁洒洼浃浅浆浇浈浉浊测浍济浏浐浑浒浓浔浕涂涌涚涛涝涞涟涠涡涢涣涤润涧涨涩淀渊渌渍渎渐渑渔渖渗温游湾湿溁溃溅溆溇滗滚滞滟滠满滢滤滥滦滨滩滪潆潇潋潍潙潜潨潴澛澜濑濒灏灭灯灵灾灿炀炉炖炜炝点炼炽烁烂烃烛烟烦烧烨烩烫烬热焕焖焘煴熏爱爲爷牀牍牦牵牺犊状犷犸犹狈狝狞独狭狮狯狰狱狲猃猎猕猡猪猫猬献獭玑玙玚玛玮环现玱玺珐珑珰珲琎琏琐琼瑶瑷瑸璎瓒瓮瓯电画畅畴疖疗疟疠疡疬疭疮疯疱疴痈痉痒痖痨痪痫痹瘅瘆瘗瘘瘪瘫瘾瘿癞癡癣癫皁皑皱皲盏盐监盖盗盘眍眦眬着睁睐睑睾瞆瞒瞩矫矶矾矿砀码砖砗砚砜砺砻砾础硁硕硖硗硙硚确硵碍碛碜碱礼祃祎祕祢祯祷祸禀禄禅离秃秆种积称秽秾稆税稣稳穑穞穷窃窍窎窑窜窝窥窦窭竈竖竞笃笋笔笕笺笼笾筑筚筛筜筝筹筼签筿简箓箦箧箨箩箪箫篑篓篮篯篱簖籁籴类籼粜粝粤粪粮糁糇糉糍紧絷緼縆繮纔纟纠纡红纣纤纥约级纨纩纪纫纬纭纮纯纰纱纲纳纴纵纶纷纸纹纺纻纼纽纾线绀绁绂练组绅细织终绉绊绋绌绍绎经绐绑绒结绔绕绖绗绘给绚绛络绝绞统绠绡绢绣绤绥绦继绨绩绪绫绬续绮绯绰绱绲绳维绵绶绷绸绹绺绻综绽绾绿缀缁缂缃缄缅缆缇缈缉缊缋缌缍缎缏缐缑缒缓缔缕编缗缘缙缚缛缜缝缞缟缠缡缢缣缤缥缦缧缨缩缪缫缬缭缮缯缰缱缲缳缴缵罂网罗罚罢罴羁羟羡羣翘翙翚耢耧耸耻聂聋职聍联聩聪肃肠肤肮肴肾肿胀胁胆胜胧胨胪胫胶脉脍脏脐脑脓脔脚脣脱脶脸腊腌腘腭腻腼腽腾膑膻臜舆舣舰舱舻艰艳艺节芈芗芜芦苁苇苈苋苌苍苎苏苧苹范茎茏茑茔茕茧荆荐荙荚荛荜荝荞荟荠荡荣荤荥荦荧荨荩荪荫荬荭荮药莅莱莲莳莴莶获莸莹莺莼萚萝萤营萦萧萨葱蒀蒇蒉蒋蒌蒏蓝蓟蓠蓣蓥蓦蔂蔘蔷蔹蔺蔼蔿蕰蕲蕴薮藓藴蘖虏虑虚虫虬虮虱虽虾虿蚀蚁蚂蚃蚕蚝蚬蛊蛎蛏蛮蛰蛱蛲蛳蛴蜕蜗蜡蝇蝈蝉蝎蝼蝾螀螨蟏衅衆衔补衬衮袄袅袆袜袭袯装裆裈裏裢裣裤裥褛褴襕覈见观觃规觅视觇览觉觊觋觌觍觎觏觐觑觞触觯訚詟誉誊讠计订讣认讥讦讧讨让讪讫讬训议讯记讱讲讳讴讵讶讷许讹论讻讼讽设访诀证诂诃评诅识诇诈诉诊诋诌词诎诏诐译诒诓诔试诖诗诘诙诚诛诜话诞诟诠诡询诣诤该详诧诨诩诪诫诬语诮误诰诱诲诳说诵诶请诸诹诺读诼诽课诿谀谁谂调谄谅谆谇谈谉谊谋谌谍谎谏谐谑谒谓谔谕谖谗谘谙谚谛谜谝谞谟谠谡谢谣谤谥谦谧谨谩谪谫谬谭谮谯谰谱谲谳谴谵谶豮贝贞负贠贡财责贤败账货质贩贪贫贬购贮贯贰贱贲贳贴贵贶贷贸费贺贻贼贽贾贿赀赁赂赃资赅赆赇赈赉赊赋赌赍赎赏赐赑赒赓赔赕赖赗赘赙赚赛赜赝赞赟赠赡赢赣赪赵赶趋趱趸跃跄跖跞践跶跷跸跹跻踊踌踪踬踯蹑蹒蹰蹿躏躜躯輼车轧轨轩轪轫转轭轮软轰轱轲轳轴轵轶轷轸轹轺轻轼载轾轿辀辁辂较辄辅辆辇辈辉辊辋辌辍辎辏辐辑辒输辔辕辖辗辘辙辚辞辟辩辫边辽达迁过迈运还这进远违连迟迩迳迹适选逊递逦逻遗遥邓邝邬邮邹邺邻郁郏郐郑郓郦郧郸酂酝酦酱酽酾酿醖采释鉢鉴銮錾鍼钅钆钇针钉钊钋钌钍钎钏钐钑钒钓钔钕钖钗钘钙钚钛钜钝钞钟钠钡钢钣钤钥钦钧钨钩钪钫钬钭钮钯钰钱钲钳钴钵钶钷钸钹钺钻钼钽钾钿铀铁铂铃铄铅铆铇铈铉铊铋铌铍铎铏铐铑铒铓铔铕铖铗铘铙铚铛铜铝铞铟铠铡铢铣铤铥铦铧铨铩铪铫铬铭铮铯铰铱铲铳铴铵银铷铸铹铺铻铼铽链铿销锁锂锃锄锅锆锇锈锉锊锋锌锍锎锏锐锑锒锓锔锕锖锗锘错锚锛锜锝锞锟锠锡锢锣锤锥锦锧锨锩锪锫锬锭键锯锰锱锲锳锴锵锶锷锸锹锺锻锼锽锾锿镀镁镂镃镄镅镆镇镈镉镊镋镌镍镎镏镐镑镒镓镔镕镖镗镘镙镚镛镜镝镞镟镠镡镢镣镤镥镦镧镨镩镪镫镬镭镮镯镰镱镲镳镴镵镶长门闩闪闫闬闭问闯闰闱闲闳间闵闶闷闸闹闺闻闼闽闾闿阀阁阂阃阄阅阆阇阈阉阊阋阌阍阎阏阐阑阒阓阔阕阖阗阘阙阚阛队阳阴阵阶际陆陇陈陉陕陦陧陨险随隐隶隽难雇雏雠雳雾霁霉霡霭靓靔静靥鞑鞒鞯鞲韦韧韨韩韪韫韬韵页顶顷顸项顺须顼顽顾顿颀颁颂颃预颅领颇颈颉颊颋颌颍颎颏颐频颒颓颔颕颖颗题颙颚颛颜额颞颟颠颡颢颣颤颥颦颧风飏飐飑飒飓飔飕飖飗飘飙飚飞飨餍饣饤饥饦饧饨饩饪饫饬饭饮饯饰饱饲饳饴饵饶饷饸饹饺饻饼饽饾饿馀馁馂馃馄馅馆馇馈馉馊馋馌馍馎馏馐馑馒馓馔馕马驭驮驯驰驱驲驳驴驵驶驷驸驹驺驻驼驽驾驿骀骁骂骃骄骅骆骇骈骉骊骋验骍骎骏骐骑骒骓骔骕骖骗骘骙骚骛骜骝骞骟骠骡骢骣骤骥骦骧髅髋髌鬓鬶魇魉鮎鱼鱽鱾鱿鲀鲁鲂鲃鲄鲅鲆鲇鲈鲉鲊鲋鲌鲍鲎鲏鲐鲑鲒鲓鲔鲕鲖鲗鲘鲙鲚鲛鲜鲝鲞鲟鲠鲡鲢鲣鲤鲥鲦鲧鲨鲩鲪鲫鲬鲭鲮鲯鲰鲱鲲鲳鲴鲵鲶鲷鲸鲹鲺鲻鲼鲽鲾鲿鳀鳁鳂鳃鳄鳅鳆鳇鳈鳉鳊鳋鳌鳍鳎鳏鳐鳑鳒鳓鳔鳕鳖鳗鳘鳙鳚鳛鳜鳝鳞鳟鳠鳡鳢鳣鳤鸟鸠鸡鸢鸣鸤鸥鸦鸧鸨鸩鸪鸫鸬鸭鸮鸯鸰鸱鸲鸳鸴鸵鸶鸷鸸鸹鸺鸻鸼鸽鸾鸿鹀鹁鹂鹃鹄鹅鹆鹇鹈鹉鹊鹋鹌鹍鹎鹏鹐鹑鹒鹓鹔鹕鹖鹗鹘鹙鹚鹛鹜鹝鹞鹟鹠鹡鹢鹣鹤鹥鹦鹧鹨鹩鹪鹫鹬鹭鹮鹯鹰鹱鹲鹳鹴鹾麦麪麸麹麺麽黄黉黡黩黪黾鼋鼌鼍鼹齐齑齶齿龀龁龂龃龄龅龆龇龈龉龊龋龌龙龚龛龟","萬與醜專業叢東絲丟兩嚴喪個豐臨為麗舉麼義烏樂喬習鄉書買亂爭於虧雲亙亞產畝親褻嚲億僅僕從侖倉儀們價眾優夥會傴傘偉傳俥俔傷倀倫傖偽佇體傭僉俠侶僥偵側僑儈儕儂儘俁儔儼倆儷倈儉債傾傯僂僨償儎儻儐儲儺偽兒兌兗黨蘭關興茲養獸囅內岡冊寫軍農馮衝決況凍淨悽準涼減湊凜鳳鳧憑凱兇擊鑿芻劃劉則剛創刪別剗剄剎劊㓨劌剴劑剮劍剝劇勸辦務勱動勵勁勞勢勳勩勻匭匱區醫華協單賣佔盧滷臥衛卻巹廠廳歷厲壓厭厙龎廁釐廂厴廈廚廄廝縣叄參靉靆雙發變敘疊葉號嘆嘰籲嚇呂嗎噸聽啟吳吶嘸囈嘔嚦唄員咼嗆嗚詠嚨嚀噝吒諮鹹響啞噠嘵嗶噦譁噲嚌噥喲嘜嗊嘮啢嗩喚啟嘖嗇囀齧嘓囉嘽嘯吃噴嘍嚳囁噯噓嚶囑嚕囂團園囪圍圇國圖圓聖壙場壞塊堅壇壢壩塢墳墜壟壠壚壘墾堊墊埡墶壋塏堖塒壎堝塹墮壪牆壯聲殼壺壼處備復夠頭誇夾奪奩奐奮獎奧妝婦媽嫵嫗媯姍奼婁婭嬈嬌孌娛媧嫻嫿嬰嬋嬸媼嬃嬡嬪嬙嫻媯嬤孫學孿寧寶實寵審憲宮寬賓寢對尋導壽將爾塵嘗堯尷屍盡層屓屜屆屬屢屨嶼歲豈嶇崗峴嵐島巖嶺嶽崬巋嶨嶧峽嶢嶠崢巒峰嶗崍嶮嶄嶸嶔嶁巔鞏巰幣帥師幃帳簾幟帶幀幫幬幘幗冪並么廣莊慶廬廡庫應廟龐廢廎廩開異棄弒張彌弳彎彈強歸當錄彠彥彲徹徑徠憶懺憂愾懷態慫憮慪悵愴憐總懟懌戀恆懇惡慟懨愷惻惱惲悅愨懸慳悞憫驚懼慘懲憊愜慚憚慣慍憤憒願懾憖懣懶懍戇戔戲戧戰戩戱戶撲執擴捫掃揚擾撫拋摶摳掄搶護報擔擬攏揀擁攔擰撥擇掛摯攣掗撾撻挾撓擋撟掙擠揮撏挩撈損撿換搗據擄摑擲撣摻摜攬搵撳攙擱摟揯攪攜攝攄擺搖擯攤攖撐攆擷擼攛㩵擻攢敵敓斂斆數齋斕鬥斬斷無舊時曠暘曇暱晝曨顯晉曬曉曄暈暉暫曖術樸機殺雜權槓條來楊榪傑極構樅樞棗櫪梘棖槍楓梟櫃檸檉梔柵標棧櫛櫳棟櫨櫟欄樹棲樣欒椏橈楨檔榿橋樺檜槳樁樳夢檮棶槤檢梲欞稜槨槼櫝槧槶欏樿橢槮樓欖榲櫬櫚櫸樧檟檻檳櫧梁橫檣櫻櫫櫥櫓櫞簷檁歡歟歐殲歿殤殘殞殮殫殯毆毀轂畢斃氈毿氌氣氫氬氳匯漢汙湯洶澐溝沒灃漚瀝淪滄渢溈滬洩濘淚澩瀧瀘濼瀉潑澤涇潔灑窪浹淺漿澆湞溮濁測澮濟瀏滻渾滸濃潯濜塗湧涗濤澇淶漣潿渦溳渙滌潤澗漲澀澱淵淥漬瀆漸澠漁瀋滲溫遊灣溼濚潰濺漵漊潷滾滯灩灄滿瀅濾濫灤濱灘澦瀠瀟瀲濰溈潛潀瀦瀂瀾瀨瀕灝滅燈靈災燦煬爐燉煒熗點煉熾爍爛烴燭煙煩燒燁燴燙燼熱煥燜燾熅燻愛為爺床牘犛牽犧犢狀獷獁猶狽獮獰獨狹獅獪猙獄猻獫獵獼玀豬貓蝟獻獺璣璵瑒瑪瑋環現瑲璽琺瓏璫琿璡璉瑣瓊瑤璦璸瓔瓚甕甌電畫暢疇癤療瘧癘瘍癧瘲瘡瘋皰痾癰痙癢瘂癆瘓癇痺癉瘮瘞瘻癟癱癮癭癩痴癬癲皂皚皺皸盞鹽監蓋盜盤瞘眥矓著睜睞瞼睪瞶瞞矚矯磯礬礦碭碼磚硨硯碸礪礱礫礎硜碩硤磽磑礄確磠礙磧磣鹼禮禡禕秘禰禎禱禍稟祿禪離禿稈種積稱穢穠穭稅穌穩穡穭窮竊竅窵窯竄窩窺竇窶灶豎競篤筍筆筧箋籠籩築篳篩簹箏籌篔籤篠簡籙簀篋籜籮簞簫簣簍籃籛籬籪籟糴類秈糶糲粵糞糧糝餱粽餈緊縶縕緪韁才糹糾紆紅紂纖紇約級紈纊紀紉緯紜紘純紕紗綱納紝縱綸紛紙紋紡紵紖紐紓線紺紲紱練組紳細織終縐絆紼絀紹繹經紿綁絨結絝繞絰絎繪給絢絳絡絕絞統綆綃絹繡綌綏絛繼綈績緒綾緓續綺緋綽鞝緄繩維綿綬繃綢綯綹綣綜綻綰綠綴緇緙緗緘緬纜緹緲緝縕繢緦綞緞緶線緱縋緩締縷編緡緣縉縛縟縝縫縗縞纏縭縊縑繽縹縵縲纓縮繆繅纈繚繕繒韁繾繰繯繳纘罌網羅罰罷羆羈羥羨群翹翽翬耮耬聳恥聶聾職聹聯聵聰肅腸膚骯餚腎腫脹脅膽勝朧腖臚脛膠脈膾髒臍腦膿臠腳唇脫腡臉臘醃膕顎膩靦膃騰臏羶臢輿艤艦艙艫艱豔藝節羋薌蕪蘆蓯葦藶莧萇蒼苧蘇薴蘋範莖蘢蔦塋煢繭荊薦薘莢蕘蓽萴蕎薈薺蕩榮葷滎犖熒蕁藎蓀蔭蕒葒葤藥蒞萊蓮蒔萵薟獲蕕瑩鶯蓴蘀蘿螢營縈蕭薩蔥蒕蕆蕢蔣蔞醟藍薊蘺蕷鎣驀虆參薔蘞藺藹蒍薀蘄蘊藪蘚蘊櫱虜慮虛蟲虯蟣蝨雖蝦蠆蝕蟻螞蠁蠶蠔蜆蠱蠣蟶蠻蟄蛺蟯螄蠐蛻蝸蠟蠅蟈蟬蠍螻蠑螿蟎蠨釁眾銜補襯袞襖嫋褘襪襲襏裝襠褌裡褳襝褲襉褸襤襴核見觀覎規覓視覘覽覺覬覡覿覥覦覯覲覷觴觸觶誾讋譽謄訁計訂訃認譏訐訌討讓訕訖託訓議訊記訒講諱謳詎訝訥許訛論訩訟諷設訪訣證詁訶評詛識詗詐訴診詆謅詞詘詔詖譯詒誆誄試詿詩詰詼誠誅詵話誕詬詮詭詢詣諍該詳詫諢詡譸誡誣語誚誤誥誘誨誑說誦誒請諸諏諾讀諑誹課諉諛誰諗調諂諒諄誶談讅誼謀諶諜謊諫諧謔謁謂諤諭諼讒諮諳諺諦謎諞諝謨讜謖謝謠謗諡謙謐謹謾謫譾謬譚譖譙讕譜譎讞譴譫讖豶貝貞負貟貢財責賢敗賬貨質販貪貧貶購貯貫貳賤賁貰貼貴貺貸貿費賀貽賊贄賈賄貲賃賂贓資賅贐賕賑賚賒賦賭齎贖賞賜贔賙賡賠賧賴賵贅賻賺賽賾贗贊贇贈贍贏贛赬趙趕趨趲躉躍蹌蹠躒踐躂蹺蹕躚躋踴躊蹤躓躑躡蹣躕躥躪躦軀轀車軋軌軒軑軔轉軛輪軟轟軲軻轤軸軹軼軤軫轢軺輕軾載輊轎輈輇輅較輒輔輛輦輩輝輥輞輬輟輜輳輻輯轀輸轡轅轄輾轆轍轔辭闢辯辮邊遼達遷過邁運還這進遠違連遲邇逕跡適選遜遞邐邏遺遙鄧鄺鄔郵鄒鄴鄰鬱郟鄶鄭鄆酈鄖鄲酇醞醱醬釅釃釀醞採釋缽鑑鑾鏨針釒釓釔針釘釗釙釕釷釺釧釤鈒釩釣鍆釹鍚釵鈃鈣鈈鈦鉅鈍鈔鍾鈉鋇鋼鈑鈐鑰欽鈞鎢鉤鈧鈁鈥鈄鈕鈀鈺錢鉦鉗鈷缽鈳鉕鈽鈸鉞鑽鉬鉭鉀鈿鈾鐵鉑鈴鑠鉛鉚鉋鈰鉉鉈鉍鈮鈹鐸鉶銬銠鉺鋩錏銪鋮鋏鋣鐃銍鐺銅鋁銱銦鎧鍘銖銑鋌銩銛鏵銓鎩鉿銚鉻銘錚銫鉸銥鏟銃鐋銨銀銣鑄鐒鋪鋙錸鋱鏈鏗銷鎖鋰鋥鋤鍋鋯鋨鏽銼鋝鋒鋅鋶鐦鐧銳銻鋃鋟鋦錒錆鍺鍩錯錨錛錡鍀錁錕錩錫錮鑼錘錐錦鑕鍁錈鍃錇錟錠鍵鋸錳錙鍥鍈鍇鏘鍶鍔鍤鍬鍾鍛鎪鍠鍰鎄鍍鎂鏤鎡鐨鎇鏌鎮鎛鎘鑷钂鐫鎳鎿鎦鎬鎊鎰鎵鑌鎔鏢鏜鏝鏍鏰鏞鏡鏑鏃鏇鏐鐔钁鐐鏷鑥鐓鑭鐠鑹鏹鐙鑊鐳鐶鐲鐮鐿鑔鑣鑞鑱鑲長門閂閃閆閈閉問闖閏闈閒閎間閔閌悶閘鬧閨聞闥閩閭闓閥閣閡閫鬮閱閬闍閾閹閶鬩閿閽閻閼闡闌闃闠闊闋闔闐闒闕闞闤隊陽陰陣階際陸隴陳陘陝隯隉隕險隨隱隸雋難僱雛讎靂霧霽黴霢靄靚靝靜靨韃鞽韉韝韋韌韍韓韙韞韜韻頁頂頃頇項順須頊頑顧頓頎頒頌頏預顱領頗頸頡頰頲頜潁熲頦頤頻頮頹頷頴穎顆題顒顎顓顏額顳顢顛顙顥纇顫顬顰顴風颺颭颮颯颶颸颼颻飀飄飆飈飛饗饜飠飣飢飥餳飩餼飪飫飭飯飲餞飾飽飼飿飴餌饒餉餄餎餃餏餅餑餖餓餘餒餕餜餛餡館餷饋餶餿饞饁饃餺餾饈饉饅饊饌饢馬馭馱馴馳驅馹駁驢駔駛駟駙駒騶駐駝駑駕驛駘驍罵駰驕驊駱駭駢驫驪騁驗騂駸駿騏騎騍騅騌驌驂騙騭騤騷騖驁騮騫騸驃騾驄驏驟驥驦驤髏髖髕鬢鬹魘魎鯰魚魛魢魷魨魯魴䰾魺鮁鮃鯰鱸鮋鮓鮒鮊鮑鱟鮍鮐鮭鮚鮳鮪鮞鮦鰂鮜鱠鱭鮫鮮鮺鯗鱘鯁鱺鰱鰹鯉鰣鰷鯀鯊鯇鮶鯽鯒鯖鯪鯕鯫鯡鯤鯧鯝鯢鯰鯛鯨鰺鯴鯔鱝鰈鰏鱨鯷鰮鰃鰓鱷鰍鰒鰉鰁鱂鯿鰠鰲鰭鰨鰥鰩鰟鰜鰳鰾鱈鱉鰻鰵鱅䲁鰼鱖鱔鱗鱒鱯鱤鱧鱣䲘鳥鳩雞鳶鳴鳲鷗鴉鶬鴇鴆鴣鶇鸕鴨鴞鴦鴒鴟鴝鴛鷽鴕鷥鷙鴯鴰鵂鴴鵃鴿鸞鴻鵐鵓鸝鵑鵠鵝鵒鷳鵜鵡鵲鶓鵪鵾鵯鵬鵮鶉鶊鵷鷫鶘鶡鶚鶻鶖鷀鶥鶩鷊鷂鶲鶹鶺鷁鶼鶴鷖鸚鷓鷚鷯鷦鷲鷸鷺䴉鸇鷹鸌鸏鸛鸘鹺麥麵麩麴麵麼黃黌黶黷黲黽黿鼂鼉鼴齊齏顎齒齔齕齗齟齡齙齠齜齦齬齪齲齷龍龔龕龜"];   // 簡轉繁單字對照，由 OpenCC（Apache-2.0）的資料產生
+
+/* ===== 小工具 ===== */
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const two = n => String(n).padStart(2, "0");
+const clock = ms => { const d = new Date(ms); return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()); };
+const span = s => (s >= 3600 ? Math.floor(s / 3600) + ":" : "") + two(Math.floor(s % 3600 / 60)) + ":" + two(Math.floor(s % 60));
+const day = ms => { const d = new Date(ms); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()); };
+const s2t = new Map([...S2T[0]].map((c, i) => [c, [...S2T[1]][i]]));
+const HAN = "[\\u3400-\\u9fff]", KO = /[\uac00-\ud7a3\u1100-\u11ff\u3131-\u318e]/;
+// 辨識結果常把中文拆成一字一空格，也會出現簡體字
+const tidy = t => [...String(t || "").replace(new RegExp("(" + HAN + ")\\s+(?=" + HAN + "|[，。、！？,.!?])", "g"), "$1").replace(/([，。、！？])\s+/g, "$1")].map(c => s2t.get(c) || c).join("").trim();
+const langOf = t => KO.test(t) ? "ko" : /[\u3400-\u9fff]/.test(t) ? "zh" : /[a-z]/i.test(t) ? "en" : "";
+const LANG_NAME = { ko: "韓文", zh: "中文", en: "英文", other: "其他語言" };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+function notice(id, text, kind) { let e = $(id); if (!text) { if (e) e.remove(); return; } if (!e) { e = el("div"); e.id = id; e.setAttribute("role", "status"); $("msgs").appendChild(e); } e.className = "msg " + (kind || ""); e.textContent = text; return e; }
+function save(blob, name) { const a = el("a"); a.href = URL.createObjectURL(blob); a.download = name.replace(/[\\/:*?"<>|]/g, "_"); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+function toBase64(buffer) { const b = new Uint8Array(buffer); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function wav(parts) {
+  const size = parts.reduce((n, p) => n + p.byteLength, 0), v = new DataView(new ArrayBuffer(44)), put = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  put(0, "RIFF"); v.setUint32(4, 36 + size, true); put(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, CFG.RATE, true); v.setUint32(28, CFG.RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, "data"); v.setUint32(40, size, true);
+  return new Blob([v.buffer, ...parts], { type: "audio/wav" });
+}
+
+/* ===== 公司會議頁：所有後端要求都請它代送 ===== */
+const Bridge = {
+  origin: "", viewUrl: "", calls: new Map(), seq: 0,
+  init() {
+    addEventListener("message", e => {
+      const m = e.data;
+      if (e.source !== opener || !CFG.BRIDGE.test(e.origin) || !m || m.app !== "meet") return;
+      if (m.type === "ready") { this.origin = e.origin; this.viewUrl = m.viewUrl; $("link").textContent = "已連上公司頁面"; $("link").className = "good"; notice("m-bridge"); App.refresh(); }
+      if (m.type === "result") { const c = this.calls.get(m.id); if (c) { this.calls.delete(m.id); c(m.result); } }
+    });
+    const hello = () => { if (this.origin) return; if (opener) opener.postMessage({ app: "meet", type: "hello" }, "*"); };   // 這一則沒有任何會議內容，才不指定對象
+    hello(); const timer = setInterval(() => this.origin ? clearInterval(timer) : hello(), 1000);
+    setTimeout(() => { if (!this.origin) { $("link").textContent = "沒有連上公司頁面"; $("link").className = "bad"; notice("m-bridge", "請從專案管理工具的會議頁（網址最後是 ?page=meet）按「開啟錄音頁」進來。直接打開這個網址，沒辦法使用字幕與存檔。", "bad"); } }, 6000);
+    setInterval(() => { if (this.origin && (!opener || opener.closed)) this.lost(); }, 3000);
+  },
+  lost() { this.origin = ""; $("link").textContent = "公司頁面已關閉"; $("link").className = "bad"; notice("m-bridge", "公司會議頁被關掉了。錄音仍在繼續，會議結束後，從會議頁重新開啟錄音頁就能接著整理。", "bad"); for (const c of this.calls.values()) c({ success: false, msg: "公司頁面已關閉" }); this.calls.clear(); App.refresh(); },
+  busy(on) { if (this.origin) opener.postMessage({ app: "meet", type: "busy", busy: on }, this.origin); },
+  call(action, data, seconds) {
+    if (!this.origin) return Promise.reject(new Error("沒有連上公司頁面"));
+    const id = ++this.seq;
+    return new Promise((ok, no) => {
+      const timer = setTimeout(() => { this.calls.delete(id); no(new Error("等太久沒有回應")); }, (seconds || 60) * 1000);
+      this.calls.set(id, r => { clearTimeout(timer); r && r.success ? ok(r) : no(new Error(r && r.msg || "沒有回應")); });
+      opener.postMessage({ app: "meet", type: "call", id, req: Object.assign({ action }, data) }, this.origin);
+    });
+  }
 };
-var LANG_FLAG = { "zh-TW":"🇹🇼", "ko-KR":"🇰🇷", "en-US":"🇺🇸", "ja-JP":"🇯🇵" };
 
-function $(id){ return document.getElementById(id); }
+/* ===== 瀏覽器裡的存檔：分頁當掉也救得回來 ===== */
+const Store = {
+  db: null, mem: new Map(),
+  async open() {
+    try {
+      this.db = await new Promise((ok, no) => { const r = indexedDB.open("meetRecorder", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    } catch (e) { console.warn("瀏覽器不能存檔，改放記憶體", e); }
+  },
+  run(mode, fn) { return new Promise((ok, no) => { const t = this.db.transaction("kv", mode), r = fn(t.objectStore("kv")); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); },
+  async put(k, v) { if (this.db) try { await this.run("readwrite", s => s.put(v, k)); this.mem.delete(k); return; } catch (e) { console.warn("存檔失敗，改放記憶體", e); notice("m-store", "瀏覽器空間不足，錄音改放在記憶體。會議結束前請不要關掉分頁。", "wait"); } this.mem.set(k, v); },
+  async get(k) { return this.mem.has(k) ? this.mem.get(k) : this.db ? this.run("readonly", s => s.get(k)) : undefined; },
+  async keys(prefix) { const a = this.db ? await this.run("readonly", s => s.getAllKeys(IDBKeyRange.bound(prefix, prefix + "\uffff"))) : []; return [...new Set([...a, ...[...this.mem.keys()].filter(k => k.startsWith(prefix))])].sort(); },
+  async drop(prefix) { for (const k of await this.keys(prefix)) { this.mem.delete(k); if (this.db) await this.run("readwrite", s => s.delete(k)); } }
+};
+const blockKey = (sid, n) => sid + "/b/" + String(n).padStart(6, "0"), segKey = (sid, n) => sid + "/s/" + String(n).padStart(6, "0");
 
-function esc(s){ var d=document.createElement("div"); d.textContent=s==null?"":String(s); return d.innerHTML; }
-
-function pad2(n){ return (n<10?"0":"")+n; }
-
-function clockNow(){
-  var d=new Date();
-  return pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());
-}
-
-function mmss(ms){
-  var s=Math.floor(ms/1000);
-  var m=Math.floor(s/60);
-  if(m<60) return pad2(m)+":"+pad2(s%60);
-  return pad2(Math.floor(m/60))+":"+pad2(m%60)+":"+pad2(s%60);
-}
-
-function isoDate(d){
-  return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
-}
-
-function abToB64(ab){
-  var bytes=new Uint8Array(ab), out="", CH=0x8000;
-  for(var i=0;i<bytes.length;i+=CH){
-    out+=String.fromCharCode.apply(null, bytes.subarray(i, i+CH));
-  }
-  return btoa(out);
-}
-
-function showMsg(kind, html, id){
-  var box=$("msgs");
-  var el=id?$(id):null;
-  if(!el){
-    el=document.createElement("div");
-    if(id) el.id=id;
-    box.appendChild(el);
-  }
-  el.className="msg msg-"+kind;
-  el.innerHTML="<div>"+html+"</div>";
-  return el;
-}
-function clearMsg(id){ var el=$(id); if(el) el.remove(); }
-
-async function callGas(payload, opts){
-  opts = opts || {};
-  var tries = opts.tries || 3;
-  var lastErr;
-  for(var i=1;i<=tries;i++){
-    var ctl = new AbortController();
-    var timer = setTimeout(function(){ ctl.abort(); }, opts.timeoutMs || 25000);
-    try{
-      var body = Object.assign({ token: CONFIG.API_TOKEN }, payload);
-      var res = await fetch(CONFIG.GAS_URL, {
-        method:"POST",
-        headers:{"Content-Type":"text/plain;charset=utf-8"}, 
-        body: JSON.stringify(body),
-        signal: ctl.signal
-      });
-      clearTimeout(timer);
-      if(!res.ok) throw new Error("後端回應 HTTP "+res.status);
-      var text = await res.text();
-      var data;
-      try{ data = JSON.parse(text); }
-      catch(e){
-        throw new Error("後端沒有回傳 JSON，可能是部署設定為需要登入。開頭：" + text.slice(0,120));
-      }
-      if(data && data.success === false) throw new Error(data.msg || "後端回報失敗");
-      return data;
-    }catch(err){
-      clearTimeout(timer);
-      lastErr = err;
-      console.warn("[GAS] 第 "+i+"/"+tries+" 次失敗", err);
-      if(i<tries) await new Promise(function(r){ setTimeout(r, 700*i); });
-    }
-  }
-  throw lastErr;
-}
-
-var WORKLET_SRC = `
-class Pcm16k extends AudioWorkletProcessor {
-  constructor(){
-    super();
-    this.ratio = sampleRate / 16000;   // sampleRate 是 worklet 全域變數
-    this.pos = 0;                      // 輸入串流中的小數位置
-    this.tail = new Float32Array(0);   // 跨 block 的殘餘樣本
-    this.out = [];                     // 已重採樣、尚未湊滿一包的樣本
-    this.CHUNK = 1600;                 // 16000Hz × 0.1s
-  }
-  process(inputs){
-    const input = inputs[0];
-    if(!input || !input[0]) return true;
-    const inc = input[0];
-
-    const buf = new Float32Array(this.tail.length + inc.length);
-    buf.set(this.tail, 0);
-    buf.set(inc, this.tail.length);
-
-    // 線性內插重採樣
-    let p = this.pos;
-    while(Math.floor(p) + 1 < buf.length){
-      const i = Math.floor(p), f = p - i;
-      this.out.push(buf[i] * (1 - f) + buf[i + 1] * f);
-      p += this.ratio;
-    }
-    const consumed = Math.floor(p);
-    this.tail = buf.slice(consumed);
-    this.pos = p - consumed;
-
-    // 湊滿 100ms 就送出
-    while(this.out.length >= this.CHUNK){
-      const seg = this.out.splice(0, this.CHUNK);
-      const pcm = new Int16Array(this.CHUNK);
-      for(let k=0;k<this.CHUNK;k++){
-        let v = seg[k];
-        if(v > 1) v = 1; else if(v < -1) v = -1;
-        pcm[k] = v < 0 ? v * 0x8000 : v * 0x7FFF;
-      }
-      this.port.postMessage(pcm.buffer, [pcm.buffer]);
+/* ===== 收音 ===== */
+const WORKLET = `registerProcessor("mix", class extends AudioWorkletProcessor {
+  constructor() { super(); this.pcm = new Int16Array(${CFG.FRAME}); this.n = 0; this.sum = [0, 0]; }
+  process(inputs) {
+    const mono = inputs.map(ch => { if (!ch.length) return null; if (ch.length === 1) return ch[0]; const o = new Float32Array(ch[0].length); for (const c of ch) for (let i = 0; i < o.length; i++) o[i] += c[i] / ch.length; return o; });
+    for (let i = 0; i < 128; i++) {
+      let v = 0;
+      mono.forEach((m, k) => { if (m) { v += m[i]; this.sum[k] += m[i] * m[i]; } });
+      v = Math.max(-1, Math.min(1, v)); this.pcm[this.n++] = v < 0 ? v * 32768 : v * 32767;
+      if (this.n === ${CFG.FRAME}) { this.port.postMessage({ pcm: this.pcm.buffer, level: this.sum.map(s => Math.sqrt(s / ${CFG.FRAME})) }, [this.pcm.buffer]); this.pcm = new Int16Array(${CFG.FRAME}); this.n = 0; this.sum = [0, 0]; }
     }
     return true;
   }
-}
-registerProcessor('pcm16k', Pcm16k);
-`;
-
-function LiveSession(opt){
-  this.key       = opt.key;          
-  this.label     = opt.label;
-  this.srcLang   = opt.srcLang;     
-  this.dstLang   = opt.dstLang;
-  this.mineLang  = opt.mineLang;       
-  this.glossary  = opt.glossary || "";
-  this.onTurn    = opt.onTurn;        
-  this.onState   = opt.onState;        
-  this.ws        = null;
-  this.token     = null;
-  this.handle    = null;              
-  this.ready     = false;
-  this.closing   = false;
-  this.retry     = 0;
-  this.queue     = [];                
-  this.cur       = { orig:"", tran:"", at:null };
-}
-
-LiveSession.prototype.systemPrompt = function(){
-  var mine = LANG_NAME[this.mineLang] || "繁體中文";
-  var dst = LANG_NAME[this.dstLang] || "繁體中文";
-  var lines = [];
-  lines.push("你是資深極速即時會議口譯員與聽寫員。你目前正處於一場嚴格僅限『繁體中文』、『韓文』與『英文』的三語即時串流會議中。你的唯一使命：將輸入的語音『持續且無間斷』地轉換為文字與翻譯。");
-  lines.push("");
-  lines.push("【最高指令：極速微片段翻譯原則（絕不積壓、絕不斷尾）】：");
-  lines.push("1. 【微段即時輸出】：講者發言時，切勿等待長句或整段話講完！每聽到 5 至 10 個字或一個短子句，必須『立刻輸出對應之譯文與聽寫』。");
-  lines.push("2. 【全程覆蓋】：無論講者連續說話多久，你必須逐字逐句隨說隨翻，絕對禁止翻完前兩句就停止！");
-  lines.push("");
-  lines.push("【最高語言邊界限制（嚴禁幻聽與異國語言）】：");
-  lines.push("1. 語言範圍：本會議『只允許輸出繁體中文、韓文與英文』，絕對嚴格禁止出現簡體字或任何其他國家語言（如西班牙文、法文等）。");
-  lines.push("2. 繁體正體鎖定：所有中文產出必須 100% 嚴格使用『繁體中文（台灣標準正體）』！嚴禁出現任何簡體字。");
-  lines.push("");
-  lines.push("【翻譯與聽寫分流法則】：");
-  lines.push("1. 聽到『韓文』：必須立即且全程翻譯成精練通順的『繁體中文』。");
-  lines.push("2. 聽到『繁體中文』或『英文』：直接進行極速語音轉文字（聽寫原文）。");
-  lines.push("3. 淨化輸出：只輸出聽寫/譯文結果本身，嚴禁加任何前綴（如「翻譯：」、「原文：」）、引號或說明文字。");
-  if(this.glossary){
-    lines.push("");
-    lines.push("【術語對照表（強制遵循）】：");
-    lines.push(this.glossary);
-  }
-  return lines.join("\n");
-};
-
-LiveSession.prototype.setupMessage = function(){
-  var gen = { responseModalities: ["AUDIO"], temperature: 0.1 };
-  var setup = {
-    model: "models/" + CONFIG.MODEL,
-    generationConfig: gen,
-    systemInstruction: { parts: [{ text: this.systemPrompt() }] },
-    inputAudioTranscription: {},          
-    outputAudioTranscription: {}, // 強制開啟語音轉文字追蹤，以取得文字譯文
-    sessionResumption: this.handle ? { handle: this.handle } : {},
-    contextWindowCompression: { slidingWindow: {} } 
-  };
-  return { setup: setup };
-};
-
-LiveSession.prototype.connect = async function(token){
-  if(token) this.token = token;
-  if(!this.token) throw new Error("缺少連線憑證");
-  this.closing = false;
-  this.ready = false;
-  this.onState("connecting", this.handle ? "重新連線中…" : "連線中…");
-  var url = CONFIG.WS_BASE + "?access_token=" + encodeURIComponent(this.token);
-  var ws = new WebSocket(url);
-  this.ws = ws;
-  var self = this;
-  ws.onopen = function(){
-    ws.send(JSON.stringify(self.setupMessage()));
-  };
-  ws.onmessage = async function(ev){
-    var raw = ev.data;
-    if(raw instanceof Blob) raw = await raw.text();
-    var m;
-    try{ m = JSON.parse(raw); }catch(e){ return; }
-    self.handleServer(m);
-  };
-  ws.onerror = function(){
-    console.warn("[Live:"+self.key+"] WebSocket 錯誤");
-  };
-  ws.onclose = function(ev){
-    self.ready = false;
-    if(self.closing){ self.onState("closed", "已結束"); return; }
-    console.warn("[Live:"+self.key+"] 連線中斷", ev.code, ev.reason);
-    self.onState("down", "連線中斷，重連中…");
-    self.scheduleReconnect(ev);
-  };
-};
-
-LiveSession.prototype.handleServer = function(m){
-  var self = this;
-  if(m.setupComplete){
-    this.ready = true;
-    this.retry = 0;
-    this.onState("up", "已連線");
-    var q = this.queue; this.queue = [];
-    q.forEach(function(b){ self.sendPcm(b); });
-    return;
-  }
-  if(m.sessionResumptionUpdate){
-    if(m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle){
-      this.handle = m.sessionResumptionUpdate.newHandle;
-    }
-    return;
-  }
-  if(m.goAway){
-    console.info("[Live:"+this.key+"] goAway，timeLeft=", m.goAway.timeLeft);
-    this.onState("connecting", "換線中…");
-    try{ this.ws.close(); }catch(e){}
-    return;
-  }
-  var sc = m.serverContent;
-  if(!sc) return;
-  if(!this.cur.at) this.cur.at = clockNow();
-  var newOrig = (sc.inputTranscription && sc.inputTranscription.text) ? sc.inputTranscription.text : "";
-  var newTran = "";
-  if(sc.outputTranscription && sc.outputTranscription.text){
-    newTran = sc.outputTranscription.text;
-  } else if(sc.modelTurn && sc.modelTurn.parts){
-    sc.modelTurn.parts.forEach(function(p){
-      if(p.text) newTran += p.text;
-    });
-  }
-  this.cur.orig += newOrig;
-  this.cur.tran += newTran;
-  var hasPunctuation = /[。！？\n.?!]/.test(newOrig || newTran);
-  var isOverLength = (this.cur.orig.length > 45 || this.cur.tran.length > 55);
-  var shouldSplit = sc.turnComplete || (hasPunctuation && this.cur.orig.length > 12) || isOverLength;
-  if (shouldSplit) {
-    var snap = this.snapshot();
-    this.cur = { orig:"", tran:"", at:null };
-    if (snap.orig.trim() || snap.tran.trim()) {
-      this.onTurn(snap, true); 
-    }
-  } else if (newOrig || newTran) {
-    this.onTurn(this.snapshot(), false); 
-  }
-};
-
-LiveSession.prototype.snapshot = function(){
-  return {
-    key: this.key,
-    at: this.cur.at || clockNow(),
-    orig: this.cur.orig.trim(),
-    tran: this.cur.tran.trim()
-  };
-};
-
-LiveSession.prototype.scheduleReconnect = function(ev){
-  var self = this;
-  this.retry++;
-  var fatal = ev && (ev.code === 1002 || ev.code === 1003);
-  if(fatal || this.retry > 12){
-    this.onState("fatal", "無法連線（" + (ev ? ev.code : "?") + "）");
-    App.onSessionFatal(this, ev);
-    return;
-  }
-  var wait = Math.min(CONFIG.RECONNECT_BASE_MS * Math.pow(1.7, this.retry-1), CONFIG.RECONNECT_MAX_MS);
-  setTimeout(async function(){
-    if(self.closing) return;
-    try{
-      var tok = await App.tokenFor(self.key, true);
-      await self.connect(tok);
-    }catch(e){
-      console.warn("[Live:"+self.key+"] 重連取得 Token 失敗:", e);
-      self.onState("down", "重連中，嘗試重新取得憑證…");
-      self.scheduleReconnect(null);
-    }
-  }, wait);
-};
-
-LiveSession.prototype.sendPcm = function(buf){
-  if(!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.ready){
-    if(this.queue.length < 60) this.queue.push(buf);
-    return;
-  }
-  try{
-    this.ws.send(JSON.stringify({
-      realtimeInput: { audio: { data: abToB64(buf), mimeType: "audio/pcm;rate=16000" } }
-    }));
-  }catch(e){
-    console.warn("[Live:"+this.key+"] 送音失敗", e);
-  }
-};
-
-LiveSession.prototype.close = function(){
-  this.closing = true;
-  this.ready = false;
-  try{ if(this.ws) this.ws.close(); }catch(e){}
-};
-
-function getUrlQueryParams() {
-  var params = {};
-  try {
-    var search = window.location.search;
-    if (!search && window.location.hash.includes('?')) {
-      search = '?' + window.location.hash.split('?')[1];
-    }
-    if (search) {
-      var urlParams = new URLSearchParams(search);
-      urlParams.forEach(function(val, key) {
-        params[key] = val;
-      });
-    }
-  } catch(e) {
-    console.warn("解析 URL 網址參數失敗:", e);
-  }
-  return params;
-}
-
-var App = {
-  mode: "onsite",
-  topic: "",
-  mineLang: "zh-TW",
-  theirsLang: "ko-KR",
-  sessionId: null,
-  audioCtx: null,
-  workletUrl: null,
-  micStream: null,
-  dispStream: null,
-  nodes: [],
-  sessions: {},
-  tokens: {},
-  tokenAt: 0,
-  glossaryStr: "",
-  glossaryCount: 0,
-  recorder: null,
-  recChunks: [],
-  recBlob: null,
-  turns: [],
-  startedAt: 0,
-  timer: null,
-  paused: false,
-  pausedMs: 0,
-  _pauseStart: 0,
-  running: false,
-  finalizing: false,
-  finalized: null,
-  shareSizePx: 30,
-  _pushTimer: null,
-
-  init: function(){
-    $("lnk-back").href = CONFIG.BACK_URL;
-    $("lnk-gloss").href = CONFIG.GLOSSARY_URL;
-    var params = getUrlQueryParams();
-    var view = params.view;
-    var s = params.s;
-    if (view === 'share') {
-      this.startViewerMode(s);
-      return;
-    }
-    if (window.self !== window.top) {
-      showMsg("warn",
-        "<b>⚠️ 偵測到您目前處於內嵌預覽視窗 (iframe) 中！</b><br>" +
-        "瀏覽器預設封鎖內嵌頁面的麥克風權限。<br>" +
-        "<button type='button' class='btn btn-alt' style='margin-top:8px; background:#2563eb; border-color:#3b82f6; color:#fff; font-weight:bold;' onclick='window.open(location.href, \"_blank\")'>🚀 點此開啟獨立全新分頁測試</button>",
-        "m-iframe-warn"
-      );
-    }
-    if(!window.WebSocket || !window.AudioWorkletNode){
-      showMsg("err", "<b>此瀏覽器不支援</b> 需要支援 AudioWorklet 與 WebSocket 的瀏覽器，請改用桌面版 Chrome 或 Edge。", "m-compat");
-      $("btn-start").disabled = true;
-    }
-    if(location.protocol !== "https:" && location.hostname !== "localhost"){
-      showMsg("err", "<b>必須在 HTTPS 下執行</b> 瀏覽器只在安全連線下開放麥克風與畫面分享。", "m-https");
-      $("btn-start").disabled = true;
-    }
-    if(CONFIG.API_TOKEN.indexOf("PUT_THE_SAME_TOKEN") === 0){
-      showMsg("warn", "<b>尚未設定 API_TOKEN</b> 請把 <code>CONFIG.API_TOKEN</code> 改成與後端 Script Property <code>MEETING_API_TOKEN</code> 相同的字串。", "m-token");
-    }
-    this.recoverDraft();
-    this.setMode("onsite");
-  },
-
-  recoverDraft: function(){
-    try{
-      var raw = localStorage.getItem(CONFIG.LS_KEY);
-      if(!raw) return;
-      var d = JSON.parse(raw);
-      if(!d || !d.turns || !d.turns.length) return;
-      var self = this;
-      var el = showMsg("warn",
-        "<b>發現上次未完成的逐字稿</b>（" + esc(d.topic || "未命名") + "，共 " + d.turns.length + " 句）" +
-        "<br><button type='button' class='btn btn-alt' style='margin-top:8px' id='btn-rec-dl'>⬇️ 下載該逐字稿</button>" +
-        " <button type='button' class='btn btn-alt' style='margin-top:8px' id='btn-rec-x'>丟棄</button>",
-        "m-draft");
-      $("btn-rec-dl").onclick = function(){
-        self.saveText(self.buildTranscript(d.turns, d), "逐字稿_救回_" + (d.topic||"會議") + ".txt");
-      };
-      $("btn-rec-x").onclick = function(){
-        localStorage.removeItem(CONFIG.LS_KEY);
-        clearMsg("m-draft");
-      };
-    }catch(e){ console.warn("草稿救回失敗", e); }
-  },
-
-  setMode: function(m){
-    this.mode = m;
-    $("mode-onsite").setAttribute("aria-pressed", String(m === "onsite"));
-    $("mode-online").setAttribute("aria-pressed", String(m === "online"));
-    $("online-note").classList.toggle("hidden", m !== "online");
-  },
-
-  mintTokens: async function(){
-    var need = (this.mode === "online") ? 2 : 1;
-    var res = await callGas({ action:"mintLiveToken", count: need, model: CONFIG.MODEL });
-    if(!res || !res.tokens || !res.tokens.length) throw new Error("後端沒有回傳憑證");
-    this.tokens = {};
-    if(this.mode === "online"){
-      this.tokens.mine   = res.tokens[0];
-      this.tokens.theirs = res.tokens[1] || res.tokens[0];
-    }else{
-      this.tokens.single = res.tokens[0];
-    }
-    if(res.glossary){
-      this.glossaryStr = res.glossary;
-      this.glossaryCount = res.glossaryCount || 0;
-    }
-    this.tokenAt = Date.now();
-  },
-
-  tokenFor: async function(key, force){
-    if(force || !this.tokens[key] || (Date.now() - this.tokenAt) > CONFIG.TOKEN_REFRESH_MS){
-      await this.mintTokens();
-    }
-    return this.tokens[key];
-  },
-
-  start: async function(){
-    if (window.self !== window.top) {
-      alert("⚠️ 無法在內嵌面板中呼叫麥克風！\n\n系統將為您在「獨立全新分頁」開啟此頁面，請於新分頁中再按一次「開始收音」。");
-      window.open(location.href, "_blank");
-      return;
-    }
-
-    var btn = $("btn-start");
-    btn.disabled = true;
-    btn.textContent = "⏳ 準備中…";
-    clearMsg("m-fail");
-    this.topic      = ($("in-topic").value || "").trim();
-    this.mineLang   = $("in-mine").value;
-    this.theirsLang = $("in-theirs").value;
-    this.sessionId  = "s" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-    try{
-      btn.textContent = "⏳ 取得連線憑證…";
-      await this.mintTokens();
-      btn.textContent = "⏳ 請求麥克風權限…";
-      this.micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true }
-      });
-      if(this.mode === "online"){
-        btn.textContent = "⏳ 請選擇分頁並勾選音訊…";
-        this.dispStream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,         
-          audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
-        });
-        if(this.dispStream.getAudioTracks().length === 0){
-          this.dispStream.getTracks().forEach(function(t){ t.stop(); });
-          this.dispStream = null;
-          throw new Error("NO_TAB_AUDIO");
-        }
-        var self = this;
-        this.dispStream.getVideoTracks().forEach(function(t){
-          t.onended = function(){ self.onShareEnded(); };
-        });
-      }
-      btn.textContent = "⏳ 啟動音訊管線…";
-      await this.buildAudio();
-      btn.textContent = "⏳ 連線 Gemini Live…";
-      await this.openSessions();
-      this.startRecording();
-      this.running = true;
-      this.startedAt = Date.now();
-      this.turns = [];
-      $("scr-setup").classList.add("hidden");
-      $("scr-live").classList.remove("hidden");
-      $("row-theirs").classList.toggle("hidden", this.mode !== "online");
-      $("st-gloss").textContent = this.glossaryCount ? (this.glossaryCount + " 筆") : "未設定";
-      $("share-title").textContent = this.topic || "會議即時翻譯";
-      this.setRec(true);
-      this.tick();
-      this.timer = setInterval(this.tick.bind(this), 1000);
-      window.addEventListener("beforeunload", this.guard);
-    }catch(err){
-      console.error("啟動失敗", err);
-      this.teardownAudio();
-      btn.disabled = false;
-      btn.textContent = "▶️ 開始收音";
-      this.explainStartError(err);
-    }
-  },
-
-  explainStartError: function(err){
-    var name = err && err.name, msg = String((err && err.message) || err);
-    if(msg === "NO_TAB_AUDIO"){
-      showMsg("err", "<b>沒有取得分頁音訊</b> 你選擇了畫面來源，但沒有勾選「同時分享分頁音訊」。" +
-        "請再按一次開始收音，在選擇器裡選<b>「分頁」</b>並勾選左下角的音訊選項。" +
-        "若你選的是「整個螢幕」，請注意 macOS 上的 Chrome 無法擷取系統音訊。", "m-fail");
-    }else if(name === "NotAllowedError" || name === "PermissionDeniedError"){
-      showMsg("err", "<b>麥克風權限被拒絕</b> 請點選網址列左側的「鎖頭圖示」，將麥克風權限設定為「允許」。", "m-fail");
-    }else if(name === "NotFoundError"){
-      showMsg("err", "<b>找不到麥克風</b> 請確認麥克風已接上且未被其他程式佔用。", "m-fail");
-    }else{
-      showMsg("err", "<b>啟動失敗</b> " + esc(msg) +
-        "<br><span style='color:#c99'>若訊息提到後端或憑證，請先確認 Apps Script 已部署、" +
-        "Script Properties 的 GEMINI_API_KEY 與 MEETING_API_TOKEN 都已設定。</span>", "m-fail");
-    }
-  },
-
-  onShareEnded: function(){
-    if(!this.running) return;
-    showMsg("warn", "<b>畫面分享已停止</b> 對方通道的收音已中斷，我方麥克風仍在錄。" +
-      "若要繼續收對方聲音，請結束本次會議後重新開始。", "m-shareend");
-    var s = this.sessions.theirs;
-    if(s) s.close();
-    this.setConn("theirs", "off", "分享已停止");
-  },
-
-  buildAudio: async function(){
-    this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(this.audioCtx.state === "suspended") await this.audioCtx.resume();
-    this.workletUrl = URL.createObjectURL(new Blob([WORKLET_SRC], { type:"application/javascript" }));
-    await this.audioCtx.audioWorklet.addModule(this.workletUrl);
-    var self = this;
-    var mute = this.audioCtx.createGain();
-    mute.gain.value = 0;
-    mute.connect(this.audioCtx.destination);
-
-    function attach(stream, sessionKey){
-      var src = self.audioCtx.createMediaStreamSource(stream);
-      var node = new AudioWorkletNode(self.audioCtx, "pcm16k");
-      node.port.onmessage = function(ev){
-        if(self.paused || !self.running) return;
-        var s = self.sessions[sessionKey];
-        if(s) s.sendPcm(ev.data);
-      };
-      src.connect(node);
-      node.connect(mute);
-      self.nodes.push(src, node);
-    }
-    if(this.mode === "online"){
-      attach(this.micStream,  "mine");
-      attach(this.dispStream, "theirs");
-    }else{
-      attach(this.micStream,  "single");
-    }
-  },
-
-  teardownAudio: function(){
-    this.nodes.forEach(function(n){ try{ n.disconnect(); }catch(e){} });
-    this.nodes = [];
-    [this.micStream, this.dispStream].forEach(function(s){
-      if(s) s.getTracks().forEach(function(t){ t.stop(); });
-    });
-    this.micStream = this.dispStream = null;
-    if(this.audioCtx){ try{ this.audioCtx.close(); }catch(e){} this.audioCtx = null; }
-    if(this.workletUrl){ URL.revokeObjectURL(this.workletUrl); this.workletUrl = null; }
-  },
-
-  openSessions: async function(){
-    var self = this;
-    var defs = [];
-    if(this.mode === "online"){
-      defs.push({ key:"mine",   label:"我方", srcLang:this.mineLang,   dstLang:this.theirsLang });
-      defs.push({ key:"theirs", label:"對方", srcLang:this.theirsLang, dstLang:this.mineLang });
-    }else{
-      defs.push({ key:"single", label:"會議室", srcLang:null, dstLang:this.theirsLang });
-    }
-    this.sessions = {};
-    for(var i=0;i<defs.length;i++){
-      var d = defs[i];
-      var s = new LiveSession({
-        key: d.key, label: d.label,
-        srcLang: d.srcLang, dstLang: d.dstLang, mineLang: this.mineLang,
-        glossary: this.glossaryStr,
-        onTurn:  function(snap, isFinal){ self.onTurn(snap, isFinal); },
-        onState: (function(k){ return function(st, txt){ self.onSessionState(k, st, txt); }; })(d.key)
-      });
-      this.sessions[d.key] = s;
-      await s.connect(this.tokens[d.key]);
-    }
-  },
-
-  onSessionState: function(key, st, txt){
-    var uiKey = (key === "theirs") ? "theirs" : "mine";
-    var map = { up:"on", connecting:"wait", down:"wait", fatal:"off", closed:"off" };
-    this.setConn(uiKey, map[st] || "wait", txt);
-    var any = Object.keys(this.sessions).some(function(k){ return this.sessions[k].ready; }, this);
-    if(this.running) this.setRec(any);
-  },
-
-  onSessionFatal: function(s, ev){
-    showMsg("err",
-      "<b>" + esc(s.label) + "通道連線失敗</b>（代碼 " + (ev ? ev.code : "?") + "）。" +
-      "常見原因：模型 ID <code>" + esc(CONFIG.MODEL) + "</code> 不存在或帳號無權限、" +
-      "<code>OUTPUT_MODE</code> 設定不被此模型接受、憑證逾期。" +
-      "<br>錄音仍在進行，會議結束後仍可用錄音檔補做紀錄。", "m-fatal-" + s.key);
-  },
-
-  setConn: function(which, cls, txt){
-    var dot = $("dot-" + which), st = $("st-" + which);
-    if(dot) dot.className = "dot " + cls;
-    if(st) st.textContent = txt;
-  },
-
-  setRec: function(on){
-    var d = $("rec-dot"), t = $("rec-txt");
-    var sd = $("share-dot"), sst = $("share-st");
-    if(this.paused){
-      d.className = "dot off"; t.textContent = "已暫停";
-      sd.className = "dot off"; sst.textContent = "已暫停";
-      return;
-    }
-    d.className  = "dot " + (on ? "on" : "wait");
-    t.textContent = on ? "收音分析中…" : "連線中…";
-    sd.className = "dot " + (on ? "on" : "wait");
-    sst.textContent = on ? "即時翻譯中" : "連線中…";
-  },
-
-  isForeignSpeaker: function(snap) {
-    var text = (snap.orig || "").trim();
-    if (!text) return false;
-    return /[가-힣ᄀ-ᇿぁ-ゔァ-ヴー]/.test(text);
-  },
-
-  onTurn: function(snap, isFinal){
-    var ph = $("feed").querySelector(".empty");
-    if(ph) ph.remove();
-    var interimId = "interim-" + snap.key;
-    var old = $(interimId);
-
-    if(!isFinal){
-      if(!snap.orig && !snap.tran) return;
-      if (old) {
-        this.updateTurnEl(old, snap, true);
-      } else {
-        $("feed").appendChild(this.turnEl(snap, true, interimId));
-      }
-      this.scrollFeed();
-      return;
-    }
-
-    if(old) old.remove();
-    this.turns.push(snap);
-    $("feed").appendChild(this.turnEl(snap, false, null));
-    this.scrollFeed();
-    $("st-turns").textContent = String(this.turns.length);
-    this.pushShare(snap);
-    this.persist();
-  },
-
-  turnEl: function(snap, interim, id){
-    var isForeign = this.isForeignSpeaker(snap);
-    var mine = !isForeign;
-    
-    var who = mine ? "我方" : "韓方";
-    var flag = LANG_FLAG[mine ? this.mineLang : this.theirsLang] || (mine ? "🇹🇼" : "🇰🇷");
-
-    var el = document.createElement("div");
-    el.className = "turn " + (mine ? "mine" : "theirs") + (interim ? " interim" : "");
-    if(id) el.id = id;
-    
-    var h = '<div class="turn-h"><span class="who">' + flag + " " + esc(who) +
-            '</span><span class="ts">' + esc(snap.at) + '</span>' +
-            (interim ? '<span class="ts text-yellow-400 font-bold animate-pulse">辨識中…</span>' : '') + '</div>';
-    if(snap.orig) h += '<div class="orig">' + esc(snap.orig) + '</div>';
-    if(snap.tran) h += '<div class="tran">' + esc(snap.tran) + '</div>';
-    el.innerHTML = h;
-    return el;
-  },
-
-  updateTurnEl: function(el, snap, interim) {
-    var isForeign = this.isForeignSpeaker(snap);
-    var mine = !isForeign;
-    
-    var who = mine ? "我方" : "韓方";
-    var flag = LANG_FLAG[mine ? this.mineLang : this.theirsLang] || (mine ? "🇹🇼" : "🇰🇷");
-
-    el.className = "turn " + (mine ? "mine" : "theirs") + (interim ? " interim" : "");
-
-    var h = '<div class="turn-h"><span class="who">' + flag + " " + esc(who) +
-            '</span><span class="ts">' + esc(snap.at) + '</span>' +
-            (interim ? '<span class="ts text-yellow-400 font-bold animate-pulse">辨識中…</span>' : '') + '</div>';
-    if(snap.orig) h += '<div class="orig">' + esc(snap.orig) + '</div>';
-    if(snap.tran) h += '<div class="tran">' + esc(snap.tran) + '</div>';
-
-    if (el.innerHTML !== h) {
-      el.innerHTML = h;
-    }
-  },
-
-  scrollFeed: function(){
-    var f = $("feed");
-    if(f.scrollHeight - f.scrollTop - f.clientHeight < 160) f.scrollTop = f.scrollHeight;
-  },
-
-  persist: function(){
-    try{
-      localStorage.setItem(CONFIG.LS_KEY, JSON.stringify({
-        sessionId: this.sessionId, topic: this.topic,
-        mode: this.mode, mineLang: this.mineLang, theirsLang: this.theirsLang,
-        savedAt: new Date().toISOString(), turns: this.turns
-      }));
-    }catch(e){ console.warn("localStorage 寫入失敗", e); }
-  },
-
-  pushShare: function(snap){
-    var isForeign = this.isForeignSpeaker(snap);
-    var aText, bText; // aText = 左欄 (韓文), bText = 右欄 (中文)
-    if (isForeign) {
-      aText = snap.orig;
-      bText = snap.tran || snap.orig;
+});`;
+const Mic = {
+  ctx: null, streams: [], recorder: null, chunks: [], player: null,
+  async open(mode, file, onFrame) {
+    this.ctx = new AudioContext({ sampleRate: CFG.RATE });   // 由瀏覽器降到 16kHz，會先濾掉高頻雜音
+    if (this.ctx.sampleRate !== CFG.RATE) throw new Error("這個瀏覽器不支援 16kHz 收音，請用電腦版 Chrome 或 Edge。");
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+    await this.ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    const node = new AudioWorkletNode(this.ctx, "mix", { numberOfInputs: 2, numberOfOutputs: 1 }), sources = [];
+    if (file) {
+      this.player = new Audio(URL.createObjectURL(file)); this.player.onended = () => App.stop();
+      sources.push(this.ctx.createMediaElementSource(this.player)); sources[0].connect(this.ctx.destination);
     } else {
-      aText = snap.tran || snap.orig;
-      bText = snap.orig;
+      const online = mode === "online";
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      this.streams.push(mic); mic.getAudioTracks()[0].onended = () => App.trouble("麥克風中斷了，請檢查接線。現在沒有在錄你這邊的聲音。");
+      sources.push(this.ctx.createMediaStreamSource(mic));
+      if (online) {
+        const tab = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        this.streams.push(tab);
+        if (!tab.getAudioTracks().length) throw new Error("沒有收到分頁的聲音。請再按一次開始，選「分頁」並打開「分享分頁音訊」。");
+        tab.getTracks().forEach(t => t.onended = () => App.trouble("分頁分享停止了，現在收不到對方的聲音。請結束這場會議，再重新開始。"));
+        sources.push(this.ctx.createMediaStreamSource(tab));
+      }
     }
-    this.appendShare("share-a", aText);
-    this.appendShare("share-b", bText);
-    var self = this;
-    if (this._pushTimer) clearTimeout(this._pushTimer);
-    this._pushTimer = setTimeout(function(){
-      var linesA = [], linesB = [];
-      self.turns.forEach(function(t){
-        var foreign = self.isForeignSpeaker(t);
-        linesA.push(foreign ? t.orig : (t.tran || t.orig));
-        linesB.push(foreign ? (t.tran || t.orig) : t.orig);
-      });
-      callGas({
-        action: 'pushShareState',
-        sessionId: self.sessionId,
-        topic: self.topic,
-        linesA: linesA,
-        linesB: linesB
-      }, { tries: 1 }).catch(function(e){ console.warn("雲端廣播推送微失敗:", e); });
-    }, 800);
+    sources.forEach((s, i) => s.connect(node, 0, i));
+    const mute = this.ctx.createGain(); mute.gain.value = 0; node.connect(mute).connect(this.ctx.destination);
+    node.port.onmessage = e => onFrame(new Int16Array(e.data.pcm), e.data.level);
+    await this.ctx.resume();
+    this.ctx.onstatechange = () => { if (this.ctx && this.ctx.state !== "running" && App.running) { App.trouble("收音被系統暫停了，正在恢復…"); this.ctx.resume(); } };
+    try {   // 另外留一份小檔案給你下載
+      const out = this.ctx.createMediaStreamDestination(); sources.forEach(s => s.connect(out));
+      this.recorder = new MediaRecorder(out.stream, { audioBitsPerSecond: 32000 }); this.chunks = [];
+      this.recorder.ondataavailable = e => { if (e.data.size) this.chunks.push(e.data); }; this.recorder.start(5000);
+    } catch (e) { console.warn("無法另存小檔案，下載時改用 WAV", e); this.recorder = null; }
+    if (this.player) await this.player.play();
   },
-
-  copyShareUrl: function(){
-    if (!this.sessionId) {
-      this.sessionId = "s" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-    }
-    var baseUrl = window.location.href.split('?')[0];
-    var isGas = baseUrl.includes("script.google.com");
-    var shareUrl = isGas 
-      ? baseUrl + '?page=trans&view=share&s=' + this.sessionId
-      : baseUrl + '?view=share&s=' + this.sessionId;
-    navigator.clipboard.writeText(shareUrl).then(function(){
-      alert("✅ 已複製同仁觀看連結！您可以將此連結發送給其他夥伴：\n\n" + shareUrl);
-    }).catch(function(){
-      prompt("請手動複製以下觀看連結發給同仁：", shareUrl);
-    });
-  },
-
-  appendShare: function(boxId, text){
-    if(!text) return;
-    var box = $(boxId);
-    var d = document.createElement("div");
-    d.className = "share-line";
-    d.textContent = text;
-    box.appendChild(d);
-    while(box.children.length > 6) box.removeChild(box.firstChild);
-    for(var i=0;i<box.children.length;i++){
-      box.children[i].classList.toggle("dim", i < box.children.length - 2);
-    }
-    box.scrollTop = box.scrollHeight;
-  },
-
-  openShare: function(){
-    this.copyShareUrl();
-  },
-
-  closeShare: function(){
-    $("share").classList.add("hidden");
-  },
-
-  startViewerMode: function(sessionId){
-    document.body.innerHTML = `
-      <style>
-        html, body { margin: 0; padding: 0; background: #04070e; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; height: 100vh; overflow: hidden; }
-        .v-layout { display: flex; flex-direction: column; height: 100vh; }
-        .v-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #0f172a; border-bottom: 1px solid #1e293b; }
-        .v-title { font-size: 1.125rem; font-weight: 700; color: #93c5fd; display: flex; align-items: center; gap: 8px; }
-        .v-badge { font-size: 0.75rem; color: #34d399; font-family: ui-monospace, monospace; animation: v-pulse 1.5s infinite; }
-        @keyframes v-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-        .v-container { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: #1e293b; height: calc(100vh - 57px); }
-        @media (max-width: 768px) { .v-container { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } }
-        .v-col { background: #04070e; display: flex; flex-direction: column; min-height: 0; padding: 20px 24px; }
-        .v-col-title { font-size: 0.875rem; font-weight: 700; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid #1e293b; letter-spacing: 0.05em; }
-        .v-box { flex: 1; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding-right: 8px; }
-        .v-line-kr { font-size: 1.5rem; font-weight: 500; color: #fde047; line-height: 1.6; word-break: break-word; }
-        .v-line-zh { font-size: 1.5rem; font-weight: 500; color: #93c5fd; line-height: 1.6; word-break: break-word; }
-        /* 美化捲軸 */
-        .v-box::-webkit-scrollbar { width: 6px; }
-        .v-box::-webkit-scrollbar-track { background: #04070e; }
-        .v-box::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
-        .v-box::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
-      </style>
-      <div class="v-layout">
-        <div class="v-header">
-          <div class="v-title" id="viewer-topic">📡 即時會議字幕同步中…</div>
-          <div class="v-badge">● Live 聯播中</div>
-        </div>
-        <div class="v-container">
-          <!-- 左欄：韓文 (黃字) -->
-          <div class="v-col">
-            <div class="v-col-title" style="color:#fde047">🇰🇷 한국어</div>
-            <div class="v-box" id="box-a"></div>
-          </div>
-          <!-- 右欄：中文 (藍字) -->
-          <div class="v-col">
-            <div class="v-col-title" style="color:#93c5fd">🇹🇼 繁體中文</div>
-            <div class="v-box" id="box-b"></div>
-          </div>
-        </div>
-      </div>
-    `;
-    var poll = function(){
-      callGas({ action: 'getShareState', sessionId: sessionId }, { tries: 1 })
-        .then(function(res){
-          if (res && res.data) {
-            if (res.data.topic) $("viewer-topic").textContent = "🎙️ " + res.data.topic;
-            var boxA = $("box-a"), boxB = $("box-b");
-            boxA.innerHTML = ""; boxB.innerHTML = "";       
-            (res.data.linesA || []).forEach(function(txt){
-              var d = document.createElement("div");
-              d.className = "v-line-kr";
-              d.textContent = txt;
-              boxA.appendChild(d);
-            });
-            (res.data.linesB || []).forEach(function(txt){
-              var d = document.createElement("div");
-              d.className = "v-line-zh";
-              d.textContent = txt;
-              boxB.appendChild(d);
-            });
-            boxA.scrollTop = boxA.scrollHeight;
-            boxB.scrollTop = boxB.scrollHeight;
-          }
-        })
-        .catch(function(e){ console.warn("輪詢廣播失敗:", e); });
-    };
-    poll();
-    setInterval(poll, 1500);
-  },
-
-  tick: function(){
-    if(!this.running) return;
-    if(!this.paused) $("st-time").textContent = mmss(Date.now() - this.startedAt - (this.pausedMs||0));
-  },
-
-  togglePause: function(){
-    this.paused = !this.paused;
-    $("btn-pause").textContent = this.paused ? "▶️ 繼續" : "⏸️ 暫停";
-    if(this.paused){
-      this._pauseStart = Date.now();
-      if(this.recorder && this.recorder.state === "recording") this.recorder.pause();
-    }else{
-      this.pausedMs = (this.pausedMs||0) + (Date.now() - this._pauseStart);
-      if(this.recorder && this.recorder.state === "paused") this.recorder.resume();
-    }
-    this.setRec(true);
-  },
-
-  guard: function(e){
-    e.preventDefault();
-    e.returnValue = "會議仍在收音中，離開會遺失尚未存檔的逐字稿。";
-    return e.returnValue;
-  },
-
-  startRecording: function(){
-    try{
-      if(!window.MediaRecorder) return;
-      var dest = this.audioCtx.createMediaStreamDestination();
-      var self = this;
-      [this.micStream, this.dispStream].forEach(function(s){
-        if(!s || s.getAudioTracks().length === 0) return;
-        self.audioCtx.createMediaStreamSource(s).connect(dest);
-      });
-      var mime = ["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus"]
-        .find(function(m){ return MediaRecorder.isTypeSupported(m); });
-      this.recorder = new MediaRecorder(dest.stream, mime ? { mimeType: mime } : undefined);
-      this.recChunks = [];
-      this.recorder.ondataavailable = function(ev){ if(ev.data && ev.data.size) self.recChunks.push(ev.data); };
-      this.recorder.start(5000);
-    }catch(e){
-      console.warn("錄音啟動失敗（不影響即時字幕）", e);
-    }
-  },
-
-  stopRecording: function(){
-    var self = this;
-    return new Promise(function(resolve){
-      if(!self.recorder || self.recorder.state === "inactive"){ resolve(null); return; }
-      self.recorder.onstop = function(){
-        self.recBlob = new Blob(self.recChunks, { type: self.recorder.mimeType || "audio/webm" });
-        resolve(self.recBlob);
-      };
-      try{ self.recorder.stop(); }catch(e){ resolve(null); }
-    });
-  },
-
-  stop: async function(){
-    if(!this.running) return;
-    $("btn-stop").disabled = true;
-    $("btn-stop").textContent = "⏳ 收尾中…";
-    this.running = false;
-    window.removeEventListener("beforeunload", this.guard);
-    clearInterval(this.timer);
-    this.closeShare();
-    await new Promise(function(r){ setTimeout(r, 1800); });
-    Object.keys(this.sessions).forEach(function(k){ this.sessions[k].close(); }, this);
-    await this.stopRecording();
-    this.teardownAudio();
-    $("scr-live").classList.add("hidden");
-    $("scr-done").classList.remove("hidden");
-    $("btn-dl-audio").disabled = !this.recBlob;
-    await this.finalize();
-  },
-
-  finalize: async function(){
-    if(this.finalizing) return;
-    if(this.finalized){ this.renderDone(this.finalized); return; }
-    this.finalizing = true;
-    $("btn-retry").disabled = true;
-    if(!this.turns.length){
-      $("done-status").className = "msg msg-warn";
-      $("done-status").innerHTML = "<div><b>沒有收到任何有效發言</b> 沒有逐字稿可以建檔。" +
-        (this.recBlob ? "錄音備份仍可下載，可事後用錄音檔補做紀錄。" : "") + "</div>";
-      this.finalizing = false;
-      return;
-    }
-    $("done-status").className = "msg msg-info";
-    $("done-status").innerHTML = "<div>⏳ 正在彙整待辦並建立 Google Doc…</div>";
-    try{
-      var res = await callGas({
-        action: "finalizeMeeting",
-        sessionId: this.sessionId,
-        meetingDate: isoDate(new Date()),
-        topic: this.topic,
-        mode: this.mode,
-        durationSec: Math.round((Date.now() - this.startedAt - (this.pausedMs||0)) / 1000),
-        transcript: this.buildTranscript(this.turns, this)
-      }, { tries: 3, timeoutMs: 120000 });
-      this.finalized = res;
-      localStorage.removeItem(CONFIG.LS_KEY);
-      this.renderDone(res);
-    }catch(err){
-      console.error("建檔失敗", err);
-      $("done-status").className = "msg msg-err";
-      $("done-status").innerHTML = "<div><b>建檔失敗</b>長度不足或網路問題，" + esc(String(err.message || err)) +
-        "<br>逐字稿還在，沒有遺失。請按「下載逐字稿」保存一份，再按「重試建檔」。</div>";
-      $("btn-retry").disabled = false;
-    }
-    this.finalizing = false;
-  },
-
-  renderDone: function(res){
-    $("done-status").className = "msg msg-info";
-    $("done-status").innerHTML = "<div>✅ 會議紀錄已建立" +
-      (res.reused ? "（沿用先前已建立的文件，未重複建檔）" : "") + "</div>";
-    var box = $("done-links");
-    box.innerHTML = "";
-    if(res.url){
-      var a = document.createElement("a");
-      a.className = "doclink"; a.href = res.url; a.target = "_blank"; a.rel = "noopener";
-      a.textContent = "📄 開啟會議紀錄";
-      box.appendChild(a);
-    }
-    this.renderTasks(res.tasks || []);
-  },
-
-  renderTasks: function(tasks){
-    var box = $("tasks");
-    box.innerHTML = "";
-    if(!Array.isArray(tasks) || !tasks.length){
-      box.innerHTML = '<div class="empty" style="padding:24px 12px">本次會議無明確待辦</div>';
-      return;
-    }
-    tasks.forEach(function(t){
-      var d = document.createElement("div");
-      d.className = "task";
-      var n = document.createElement("div");
-      n.className = "task-n";
-      n.textContent = t.taskName || "未命名任務";
-      var m = document.createElement("div");
-      m.className = "task-m";
-      var u = document.createElement("span"); u.textContent = "👤 " + (t.unit || "未定");
-      var dd = document.createElement("span"); dd.textContent = "⏳ " + (t.dueDate || "未定");
-      m.appendChild(u); m.appendChild(dd);
-      d.appendChild(n); d.appendChild(m);
-      box.appendChild(d);
-    });
-  },
-
-  buildTranscript: function(turns, meta){
-    var head = [
-      "會議主題：" + (meta.topic || "（未填）"),
-      "會議形式：" + (meta.mode === "online" ? "線上會議（雙軌收音）" : "現場實體會議（單軌收音）"),
-      "語言：" + (LANG_NAME[meta.mineLang] || meta.mineLang) + " ／ " + (LANG_NAME[meta.theirsLang] || meta.theirsLang),
-      "產生時間：" + new Date().toLocaleString("zh-TW"),
-      "共 " + turns.length + " 句",
-      "", "----------------------------------------", ""
-    ].join("\n");
-    var body = turns.map(function(t){
-      var who;
-      if(meta.mode === "online") who = (t.key === "theirs") ? "對方" : "我方";
-      else who = "會議室";
-      var s = "[" + t.at + "] " + who + "\n";
-      if(t.orig) s += "  原文：" + t.orig + "\n";
-      if(t.tran) s += "  譯文：" + t.tran + "\n";
-      return s;
-    }).join("\n");
-    return head + body;
-  },
-
-  saveText: function(text, filename){
-    var blob = new Blob([text], { type:"text/plain;charset=utf-8" });
-    this.saveBlob(blob, filename);
-  },
-
-  saveBlob: function(blob, filename){
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-  },
-
-  downloadTranscript: function(){
-    if(!this.turns.length){ alert("目前還沒有逐字稿內容。"); return; }
-    var name = "逐字稿_" + isoDate(new Date()) + "_" + (this.topic || "會議") + ".txt";
-    this.saveText(this.buildTranscript(this.turns, this), name);
-  },
-
-  downloadAudio: function(){
-    if(!this.recBlob){ alert("沒有錄音備份可下載。"); return; }
-    var ext = (this.recBlob.type.indexOf("ogg") >= 0) ? "ogg" : "webm";
-    this.saveBlob(this.recBlob, "錄音_" + isoDate(new Date()) + "_" + (this.topic || "會議") + "." + ext);
+  pause(on) { if (this.recorder && this.recorder.state !== "inactive") on ? this.recorder.pause() : this.recorder.resume(); if (this.player) on ? this.player.pause() : this.player.play(); },
+  async close() {
+    if (this.recorder && this.recorder.state !== "inactive") await new Promise(r => { this.recorder.onstop = r; this.recorder.stop(); });
+    this.streams.forEach(s => s.getTracks().forEach(t => { t.onended = null; t.stop(); })); this.streams = [];
+    if (this.player) { this.player.onended = null; this.player.pause(); this.player = null; }
+    const c = this.ctx; this.ctx = null; if (c) await c.close().catch(() => {});
   }
 };
 
-document.addEventListener("DOMContentLoaded", function(){ App.init(); });
+/* ===== 即時字幕的連線：先接好新線再換，斷線時暫存聲音補送 ===== */
+const Live = {
+  token: null, active: null, opening: null, pending: [], recent: [], dropped: 0, tries: 0, turns: 0, layout: 0, modelIndex: 0, on: false, dead: false, worked: false,
+  async start() { Object.assign(this, { token: null, active: null, opening: null, pending: [], recent: [], dropped: 0, tries: 0, turns: 0, layout: 0, modelIndex: 0, on: true, dead: false, worked: false }); await this.renew(); this.connect("start"); },
+  async renew() { this.token = await Bridge.call("token", { modelIndex: this.modelIndex }, 60); App.terms = this.token.glossaryCount; },
+  setup() {
+    const t = this.token, hear = { languageCodes: CFG.LANGS }; if (t.vocab && t.vocab.length) hear.customVocabulary = t.vocab;
+    const speech = { inputAudioTranscription: this.layout % 2 ? {} : hear, outputAudioTranscription: {} }, gen = { responseModalities: ["AUDIO"], translationConfig: t.translation };
+    // 官方兩份文件的欄位位置不同，被拒絕時依序換寫法：0 外層、1 外層不帶提示、2 內層、3 內層不帶提示
+    return this.layout < 2 ? { setup: Object.assign({ model: "models/" + t.model, generationConfig: gen }, speech) } : { setup: { model: "models/" + t.model, generationConfig: Object.assign(gen, speech) } };
+  },
+  connect(why) {
+    if (!this.on || this.opening) return;
+    const s = this.opening = { ws: null, ready: false, id: Date.now() + Math.random(), timer: 0 };
+    let ws; try { ws = s.ws = new WebSocket(CFG.WS + "?access_token=" + encodeURIComponent(this.token.token)); } catch (e) { this.opening = null; return this.failed(s, { code: 0, reason: String(e) }); }
+    const slow = setTimeout(() => { if (!s.ready) ws.close(); }, 12000);
+    ws.onopen = () => ws.send(JSON.stringify(this.setup()));
+    ws.onmessage = async e => {
+      let m; try { m = JSON.parse(typeof e.data === "string" ? e.data : await e.data.text()); } catch (err) { return; }
+      if (m.setupComplete) { clearTimeout(slow); if (this.on) this.ready(s, why); else ws.close(); return; }
+      if (m.goAway && s === this.active) this.connect("rotate");
+      if (m.serverContent) Captions.receive(s.id, m.serverContent);
+    };
+    ws.onclose = e => {
+      clearTimeout(slow); clearTimeout(s.timer); Captions.ended(s.id);
+      if (s === this.opening) { this.opening = null; if (this.on) this.failed(s, e); }
+      else if (s === this.active) { this.active = null; if (this.on) { this.pending = this.recent.concat(this.pending); App.liveState("斷線，重新連接中", "wait"); this.connect("lost"); } }
+    };
+  },
+  ready(s, why) {
+    const old = this.active; s.ready = true; this.opening = null; this.active = s; this.tries = 0; this.worked = true;
+    if (why !== "start") this.turns++;
+    s.timer = setTimeout(() => this.connect("rotate"), CFG.ROTATE_MS);
+    if (this.dropped) { Captions.gap(this.dropped / 10); this.dropped = 0; }
+    this.recent = []; const q = this.pending; this.pending = []; q.forEach(f => this.send(f));   // 從這一刻起，聲音只送新線，不會重複也不會漏
+    if (old && old.ws.readyState === 1) { clearTimeout(old.timer); old.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); setTimeout(() => old.ws.close(), CFG.DRAIN_MS); }
+    App.liveState("正常", "good");
+  },
+  async failed(s, e) {
+    console.warn("即時字幕連線失敗", e.code, e.reason);
+    const refused = [1002, 1003, 1007, 1008].includes(e.code); this.tries++;
+    if (this.active) { setTimeout(() => this.connect("rotate"), 5000); return; }   // 舊線還能用，等一下再換
+    if (refused && !this.worked) {   // 從來沒有連上過：換寫法，再換模型，都不行就放棄字幕
+      if (this.layout < 3) { this.layout++; return this.connect("start"); }
+      if (!this.token.moreModels) return this.give("Google 拒絕連線（" + e.code + (e.reason ? "：" + e.reason : "") + "）");
+      this.modelIndex++; this.layout = 0;
+      try { await this.renew(); } catch (err) { return this.give(err.message); }
+      return this.connect("start");
+    }
+    App.liveState("重新連接中", "wait");
+    await wait(Math.min(300 * 1.8 ** this.tries, 15000));
+    if (!this.on) return;
+    if (refused || this.tries % 4 === 0 || Date.now() > this.token.expiresAt - 60000) try { await this.renew(); } catch (err) { console.warn("重新拿憑證失敗", err); }
+    if (this.on) this.connect(this.worked ? "lost" : "start");
+  },
+  give(reason) { this.dead = true; this.on = false; this.pending = []; App.liveState("無法使用", "bad"); notice("m-live", "即時字幕無法使用：" + reason + "。錄音與會後的正式紀錄不受影響，會議可以照常進行。", "bad"); },
+  send(frame) {
+    if (this.dead || !this.on) return;
+    if (this.active && this.active.ws.readyState === 1) {
+      this.active.ws.send(JSON.stringify({ realtimeInput: { audio: { data: toBase64(frame.buffer), mimeType: "audio/pcm;rate=16000" } } }));
+      this.recent.push(frame); if (this.recent.length > CFG.RESEND) this.recent.shift();
+    } else { this.pending.push(frame); if (this.pending.length > CFG.PENDING_MAX) { this.pending.shift(); this.dropped++; } }
+  },
+  async stop() {
+    if (this.active && this.active.ws.readyState === 1) { this.active.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); await wait(4000); }
+    this.on = false; [this.active, this.opening].forEach(s => { if (s && s.ws) { clearTimeout(s.timer); s.ws.close(); } }); this.active = this.opening = null;
+  }
+};
+
+/* ===== 字幕：原文與譯文分開到達，要配成同一句 ===== */
+const Captions = {
+  open: [], done: [], lags: [], delays: [], lastText: 0, heard: [], onset: 0, loudAt: 0,
+  reset() { Object.assign(this, { open: [], done: [], lags: [], delays: [], lastText: Date.now(), heard: [], onset: 0, loudAt: 0 }); },
+  hear(level) { this.heard.push([Date.now(), level[0] || 0, level[1] || 0]); if (this.heard.length > 150) this.heard.shift(); if (Math.max(level[0] || 0, level[1] || 0) > CFG.SPEECH) { const now = Date.now(); if (now - this.loudAt > 400) this.onset = now; this.loudAt = now; } },
+  // 這句話開始後 1.5 秒內，哪一邊的聲音比較大
+  speaker(at) { let mine = 0, theirs = 0; this.heard.forEach(h => { if (h[0] >= at && h[0] < at + 1500) { mine += h[1]; theirs += h[2]; } }); return theirs > mine ? "對方" : "我方"; },
+  add(session) { const now = Date.now(), b = { session, at: Math.max(this.onset, now - 1500), born: now, orig: "", tran: "", inAt: 0, outAt: 0, closed: 0, who: "" }; if (App.mode === "online") b.who = this.speaker(b.at); this.open.push(b); return b; },
+  receive(session, c) {
+    const now = Date.now(), input = c.inputTranscription && c.inputTranscription.text, output = c.outputTranscription && c.outputTranscription.text;
+    if (input) {
+      let b = this.open.filter(x => x.session === session && !x.closed).pop();
+      if (b && b.orig && (now - b.inAt > 1800 || b.orig.length > 40 && /[.?!。？！]\s*$/.test(b.orig) && !/\d\.\s*$/.test(b.orig) || b.orig.length > 130)) { b.closed = now; b = null; }
+      if (!b) b = this.add(session);
+      b.orig += input; b.inAt = now; this.lastText = now;
+    }
+    if (output) {
+      // 譯文給最早一句還沒翻完的外文；中文不會有譯文
+      const list = this.open.filter(x => x.session === session && langOf(x.orig) !== "zh"), b = list.find((x, i) => i === list.length - 1 || !this.full(x, now)) || this.add(session);
+      if (!b.tran) { b.lag = (now - b.at) / 1000; if (b.lag > 0 && b.lag < 60) this.lags.push(b.lag); if (b.inAt) this.delays.push(now - b.born); }
+      b.tran += output; b.outAt = now; this.lastText = now;
+    }
+    if (c.turnComplete) this.open.filter(x => x.session === session && !x.closed).forEach(x => x.closed = now);
+    App.draw();
+  },
+  // 這一句翻完了沒有：譯文停在句尾，而且已經過了平常的翻譯時間。中韓句數常常不同，不能用句數判斷
+  full(b, now) { return !!b.closed && !!b.tran && (/[.?!。？！]\s*$/.test(b.tran) && now - b.closed > this.delay() * 0.7 || now - b.outAt > 4000); },
+  delay() { const a = this.delays.slice(-9).sort((x, y) => x - y); return a.length ? Math.max(500, Math.min(6000, a[Math.floor(a.length / 2)])) : 1500; },
+  tick() {
+    const now = Date.now(); let moved = false;
+    this.open.forEach(b => { if (!b.closed && now - Math.max(b.inAt, b.outAt, b.born) > 2500) b.closed = now; });
+    while (this.open.length) {
+      const b = this.open[0], quiet = now - Math.max(b.inAt, b.outAt, b.closed);
+      if (!(b.closed && (langOf(b.orig) === "zh" ? quiet > 1000 : this.full(b, now) ? quiet > 1500 : quiet > 9000))) break;
+      this.open.shift(); this.push(b); moved = true;
+    }
+    if (moved) App.draw();
+  },
+  push(b) { const text = tidy(b.orig), zh = tidy(b.tran); if (text || zh) { this.done.push({ ms: b.at, at: clock(b.at), who: b.who, lang: langOf(text) || "other", text, zh: langOf(text) === "zh" ? "" : zh }); App.changed(); } },
+  ended(session) { const now = Date.now(); this.open.forEach(b => { if (b.session === session && !b.closed) b.closed = now; }); },
+  flush() { this.open.splice(0).forEach(b => this.push(b)); },
+  gap(seconds) { this.done.push({ ms: Date.now(), at: clock(Date.now()), gap: Math.round(seconds), text: "這裡約有 " + Math.round(seconds) + " 秒沒有字幕，正式紀錄會用錄音補上" }); App.changed(); },
+  lag() { const a = [...this.lags].sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; }
+};
+
+/* ===== 正式紀錄：錄音分段送去整理 ===== */
+const Record = {
+  sid: "", blocks: 0, results: new Map(), working: new Set(), final: false, stamp: 0,
+  reset(sid) { this.stamp++; Object.assign(this, { sid, blocks: 0, results: new Map(), working: new Set(), final: false }); },
+  total() { return this.final ? Math.ceil(this.blocks / CFG.SEG) : Math.floor(Math.max(0, this.blocks - CFG.OVERLAP) / CFG.SEG); },
+  done() { return [...this.results.values()].filter(r => r.ok).length; },
+  failed() { return [...this.results.values()].filter(r => !r.ok && r.tries >= 3).length; },
+  pump() {
+    if (!Bridge.origin) return;
+    const limit = this.final ? 3 : 1;
+    for (let i = 0; i < this.total() && this.working.size < limit; i++) {
+      const r = this.results.get(i); if (this.working.has(i) || r && (r.ok || r.tries >= 3 || r.next > Date.now())) continue;
+      this.working.add(i); this.one(i, this.stamp);
+    }
+  },
+  async one(i, stamp) {
+    const first = i * CFG.SEG, from = Math.max(0, first - CFG.OVERLAP), to = Math.min(this.blocks, first + CFG.SEG + CFG.OVERLAP), sid = this.sid;
+    const old = this.results.get(i) || { tries: 0 }; let next;
+    try {
+      const parts = []; for (let n = from; n < to; n++) { const b = await Store.get(blockKey(sid, n)); parts.push(b || new Int16Array(CFG.BLOCK * CFG.FRAME).buffer); }
+      const seconds = parts.reduce((n, p) => n + p.byteLength, 0) / 2 / CFG.RATE;
+      const answer = this.spoken(parts) ? await Bridge.call("segment", { audio: toBase64(await wav(parts).arrayBuffer()), seconds }, 330) : { lines: [] };
+      next = { ok: true, tries: old.tries + 1, from, lines: answer.lines.map(l => Object.assign({}, l, { t: from * CFG.BLOCK / 10 + l.t })) };
+    } catch (e) { console.warn("第 " + (i + 1) + " 段整理失敗", e); next = { ok: false, tries: Bridge.origin ? old.tries + 1 : old.tries, next: Date.now() + 15000, error: String(e.message || e) }; }
+    if (stamp !== this.stamp) return;
+    this.results.set(i, next); this.working.delete(i); if (next.ok) await Store.put(segKey(sid, i), next);
+    App.draw(); this.pump();
+  },
+  spoken(parts) { let loud = 0; for (const p of parts) { const a = new Int16Array(p); for (let i = 0; i + CFG.FRAME <= a.length; i += CFG.FRAME) { let s = 0; for (let k = 0; k < CFG.FRAME; k += 4) s += (a[i + k] / 32768) ** 2; if (Math.sqrt(s / (CFG.FRAME / 4)) > CFG.SPEECH / 2) loud++; } } return loud >= 3; },
+  // 接縫兩邊各有 10 秒重疊：每段只取自己範圍內的句子；範圍外 4 秒內的，隔壁段沒有才補上
+  merge() {
+    const list = [], seg = CFG.SEG * CFG.BLOCK / 10, flat = t => t.replace(/[\s\p{P}]/gu, "").toLowerCase();
+    // 寧可重複也不要漏：數字不同就是不同的句子；其餘要幾乎一樣才算重複
+    const digits = t => (t.match(/\d+/g) || []).join(), pairs = t => new Set([...t].slice(1).map((c, i) => t[i] + c));
+    const same = (a, b) => {
+      if (digits(a) !== digits(b)) return false;
+      a = flat(a); b = flat(b); const short = Math.min(a.length, b.length), long = Math.max(a.length, b.length);
+      if (short < 2 || short < long * 0.4) return a === b;
+      if (a.includes(b) || b.includes(a)) return true;
+      const x = pairs(a), y = pairs(b); return [...x].filter(k => y.has(k)).length / Math.max(x.size, y.size) > 0.75;
+    };
+    for (const [i, r] of [...this.results].sort((a, b) => a[0] - b[0])) if (r.ok) r.lines.forEach(l => { if (l.t >= i * seg && l.t < (i + 1) * seg) list.push(l); });
+    for (const [i, r] of this.results) if (r.ok) r.lines.forEach(l => { const near = l.t >= i * seg - 4 && l.t < i * seg || l.t >= (i + 1) * seg && l.t < (i + 1) * seg + 4; if (near && !list.some(x => Math.abs(x.t - l.t) < 12 && same(x.text, l.text))) list.push(l); });
+    list.sort((a, b) => a.t - b.t);
+    return list.filter((l, n) => !list.slice(Math.max(0, n - 3), n).some(x => Math.abs(l.t / seg - Math.round(l.t / seg)) * seg < 6 && Math.abs(x.t - l.t) < 5 && same(x.text, l.text)));
+  }
+};
+
+/* ===== 會議流程 ===== */
+const App = {
+  mode: "room", running: false, paused: false, frames: 0, buf: [], anchors: [], who: [], meta: null, terms: 0, wake: null, shared: "", brief: null, step: 0, errors: "", finishing: false,
+  async init() {
+    $("mode-room").onclick = () => this.setMode("room"); $("mode-online").onclick = () => this.setMode("online");
+    $("start").onclick = () => this.start(); $("test").onclick = () => $("file").click(); $("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) this.start(f); };
+    $("stop").onclick = () => this.stop(); $("pause").onclick = () => this.pause(); $("copy-view").onclick = () => this.copyView(); $("retry").onclick = () => this.finish();
+    $("open-big").onclick = () => { $("big").hidden = false; this.draw(); }; $("close-big").onclick = () => $("big").hidden = true;
+    let size = 38; const zoom = d => { size = Math.max(22, Math.min(80, size + d)); $("big").style.setProperty("--big", size + "px"); }; $("big-less").onclick = () => zoom(-4); $("big-more").onclick = () => zoom(4);
+    $("dl-text").onclick = () => save(new Blob([this.text(this.lines())], { type: "text/plain;charset=utf-8" }), "逐字稿_" + day(this.meta.startedAt) + "_" + (this.meta.topic || "會議") + ".txt");
+    $("dl-audio").onclick = () => this.saveAudio(); $("again").onclick = () => location.reload();
+    addEventListener("beforeunload", e => { if (this.running || this.finishing) { e.preventDefault(); e.returnValue = ""; } });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && this.running) this.keepAwake(); });
+    Bridge.init(); await Store.open(); this.refresh(); this.findUnfinished();
+    setInterval(() => this.tick(), 500);
+  },
+  setMode(m) { this.mode = m; $("mode-room").setAttribute("aria-pressed", m === "room"); $("mode-online").setAttribute("aria-pressed", m === "online"); $("online-note").hidden = m !== "online"; },
+  refresh() { $("start").disabled = $("test").disabled = !Bridge.origin || !!this.meta; const b = $("resume-go"); if (b) b.disabled = !Bridge.origin; if (this.meta && !this.running && Bridge.origin) Record.pump(); },
+  async keepAwake() { try { this.wake = await navigator.wakeLock.request("screen"); } catch (e) { console.warn("無法防止螢幕休眠", e); } },
+  trouble(text) { notice("m-audio", text, "bad"); },
+
+  async start(file) {
+    $("start").disabled = $("test").disabled = true; notice("m-start");
+    const sid = "m" + Date.now() + "-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => two(b.toString(16))).join("");
+    try {
+      Captions.reset(); Record.reset(sid); Object.assign(this, { frames: 0, buf: [], anchors: [], who: [], paused: false, shared: "", brief: null, step: 0, errors: "" });
+      this.meta = { sid, topic: $("topic").value.trim(), mode: file ? "file" : this.mode, startedAt: Date.now(), state: "live" };
+      await Mic.open(this.mode, file, (pcm, level) => this.frame(pcm, level));
+      this.meta.startedAt = Date.now(); this.anchors.push([0, Date.now()]); this.running = true; Bridge.busy(true); this.keepAwake(); this.persist();
+      $("setup").hidden = true; $("live").hidden = false; $("rec").textContent = "● 錄音中"; notice("m-draft");
+    } catch (e) {
+      console.error(e); await Mic.close(); this.meta = null; this.refresh();
+      const text = { NotAllowedError: "沒有取得錄音或分享的權限。請按網址列左邊的圖示，把麥克風改成允許，再按一次開始。", NotFoundError: "找不到麥克風，請確認已經接上。", NotReadableError: "麥克風被其他程式占用，請關掉後再試。", NotSupportedError: "這個檔案不能播放，請換一個錄音檔。" }[e.name] || e.message;
+      return notice("m-start", text, "bad");
+    }
+    // 先開始錄音，再連字幕：字幕連不上也不會漏錄
+    try { await Live.start(); } catch (e) { Live.give(e.message); }
+    this.draw();
+  },
+  frame(pcm, level) {
+    if (!this.running || this.paused) return;
+    this.level = Math.max(level[0] || 0, level[1] || 0); this.frames++; this.buf.push(pcm);
+    if (this.mode === "online") { const n = Math.floor((this.frames - 1) / 10), w = this.who[n] || (this.who[n] = [0, 0]); w[0] += level[0] || 0; w[1] += level[1] || 0; }
+    if (this.level > CFG.SPEECH) { this.lastSpeech = Date.now(); this.speechFrames = (this.speechFrames || 0) + 1; }
+    Captions.hear(level); Live.send(pcm);
+    if (this.buf.length === CFG.BLOCK) this.block();
+  },
+  // 每 10 秒存一塊
+  block() {
+    const all = new Int16Array(this.buf.length * CFG.FRAME); this.buf.forEach((f, i) => all.set(f, i * CFG.FRAME)); this.buf = [];
+    const n = Record.blocks; Store.put(blockKey(Record.sid, n), all.buffer).then(() => Record.pump()); Record.blocks = n + 1; this.persist();
+  },
+  persist() { if (!this.meta) return Promise.resolve(); return Store.put("meeting/" + this.meta.sid, Object.assign({}, this.meta, { blocks: Record.blocks, frames: this.frames, anchors: this.anchors, who: this.who, live: Captions.done, liveInfo: this.liveInfo() })); },
+  changed() { clearTimeout(this.saveTimer); this.saveTimer = setTimeout(() => this.persist(), 1500); },
+  // 錄音的第幾秒 → 當時的時間（扣掉暫停）
+  clockAt(sec) { let a = this.anchors[0] || [0, 0]; for (const x of this.anchors) if (x[0] / 10 <= sec) a = x; return a[1] + (sec - a[0] / 10) * 1000; },
+  pause() {
+    this.paused = !this.paused; Mic.pause(this.paused); if (!this.paused) this.anchors.push([this.frames, Date.now()]);
+    $("pause").textContent = this.paused ? "繼續" : "暫停"; $("rec").textContent = this.paused ? "Ⅱ 已暫停" : "● 錄音中"; $("rec").className = this.paused ? "wait" : "good"; Captions.lastText = this.lastSpeech = Date.now(); this.speechFrames = 0;
+  },
+  async copyView() { const url = Bridge.viewUrl + this.meta.sid; try { await navigator.clipboard.writeText(url); notice("m-copy", "已複製觀看連結。對方要用公司帳號登入，並且在專案管理工具有「個人任務」權限。"); } catch (e) { notice("m-copy", "請手動複製：" + url); } setTimeout(() => notice("m-copy"), 9000); },
+
+  liveState(text, kind) { $("s-live").textContent = text; $("s-live").className = kind; },
+  liveInfo() { return { lag: Captions.lag(), turns: Live.turns, gaps: Captions.done.filter(x => x.gap).reduce((n, x) => n + x.gap, 0) }; },
+  tick() {
+    if (!this.meta) return;
+    Captions.tick();
+    if (this.running) {
+      $("s-time").textContent = span(this.frames / 10); $("level").style.width = Math.min(100, (this.level || 0) * 500) + "%";
+      if (!this.paused && Live.on && Live.active && this.speechFrames > 60 && Date.now() - Captions.lastText > CFG.SILENT_MS) { this.speechFrames = 0; Captions.lastText = Date.now(); console.warn("有聲音但沒有字幕，換一條線"); Live.connect("rotate"); }
+      if (Date.now() - Captions.lastText < 2000) this.speechFrames = 0;
+      if (!this.paused && this.frames > 0 && this.frameSeen === this.frames && ++this.stuck > 8) this.trouble("超過 4 秒沒有收到聲音，請檢查麥克風。"); else if (this.frameSeen !== this.frames) { if (this.stuck > 8) notice("m-audio"); this.stuck = 0; }
+      this.frameSeen = this.frames;
+      if ((this.beat = (this.beat || 0) + 1) % 6 === 0) this.share(false);
+    }
+    Record.pump();
+    const total = Record.total(); $("s-seg").textContent = total ? Record.done() + " / " + total + " 段" : "錄滿 3 分鐘後開始"; $("s-term").textContent = this.terms ? this.terms + " 筆" : "—";
+    const lag = Captions.lag(); $("s-lag").textContent = lag === null ? "—" : "約 " + lag.toFixed(1) + " 秒"; $("s-turn").textContent = Live.turns + " 次";
+  },
+  share(ended) {
+    const now = Captions.open.map(b => ({ at: clock(b.at), text: tidy(b.orig), zh: langOf(b.orig) === "zh" ? "" : tidy(b.tran) })), lines = Captions.done.concat(now).slice(-40).map(l => ({ at: l.at, text: l.text, zh: l.zh || "" })), key = JSON.stringify(lines) + ended;
+    if (key === this.shared || !Bridge.origin || this.sharing && !ended) return; this.shared = key; this.sharing = true;
+    Bridge.call("share", { sessionId: this.meta.sid, topic: this.meta.topic, lines, ended }, 30).catch(e => { console.warn("觀看頁沒有更新", e); this.shared = ""; }).finally(() => this.sharing = false);
+  },
+  drawn: 0,
+  draw() {
+    if ($("live").hidden) { if (!$("done").hidden) this.drawSteps(); return; }
+    const feed = $("feed"), stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 90; $("empty").hidden = !!(Captions.done.length || Captions.open.length);
+    feed.querySelectorAll(".now").forEach(e => e.remove());
+    for (; this.drawn < Captions.done.length; this.drawn++) feed.appendChild(this.lineEl(Captions.done[this.drawn]));
+    Captions.open.forEach(b => { const text = tidy(b.orig), e = this.lineEl({ at: clock(b.at), who: b.who, lang: langOf(text), text, zh: langOf(text) === "zh" ? "" : tidy(b.tran) }); e.classList.add("now"); feed.appendChild(e); });
+    if (stick) feed.scrollTop = feed.scrollHeight;
+    if (!$("big").hidden) { const list = $("bigList"); list.textContent = ""; Captions.done.concat(Captions.open.map(b => ({ text: tidy(b.orig), zh: tidy(b.tran) }))).filter(l => !l.gap).slice(-8).forEach(l => list.appendChild(el("p", "", l.zh || l.text))); list.scrollTop = list.scrollHeight; }
+  },
+  lineEl(l) {
+    const e = el("div", "line"); if (l.gap) { e.classList.add("gap"); e.textContent = "⚠️ " + l.at + "　" + l.text; return e; }
+    e.appendChild(el("div", "head", l.at + "　" + [l.who, LANG_NAME[l.lang]].filter(Boolean).join("・"))); e.appendChild(el("div", "zh", l.zh || (l.lang === "zh" ? l.text : "翻譯中…"))); if (l.zh || l.lang !== "zh") e.appendChild(el("div", "orig", l.text)); return e;
+  },
+
+  async stop() {
+    if (!this.running) return;
+    $("stop").disabled = true; $("stop").textContent = "收尾中…"; this.running = false; this.finishing = true;
+    if (this.buf.length) this.block();
+    await Mic.close(); await Live.stop(); Captions.flush(); Record.final = true; this.meta.state = "stopped"; if (this.wake) this.wake.release().catch(() => {});
+    await this.persist(); this.share(true); this.draw(); this.finish();
+  },
+  // 正式紀錄；整理失敗的時段用即時字幕補
+  lines() {
+    const seg = CFG.SEG * CFG.BLOCK / 10, who = (t, lang) => { if (this.meta.mode !== "online") return LANG_NAME[lang] || ""; let a = 0, b = 0; for (let n = Math.floor(t); n < Math.floor(t) + 2; n++) { const w = this.who[n]; if (w) { a += w[0]; b += w[1]; } } return (b > a ? "對方" : "我方") + "・" + (LANG_NAME[lang] || ""); };
+    const out = Record.merge().map(l => ({ ms: this.clockAt(l.t), who: who(l.t, l.lang), text: l.text, zh: l.zh }));
+    for (let i = 0; i < Math.max(1, Record.total()); i++) { const r = Record.results.get(i); if (r && r.ok) continue; const a = this.clockAt(i * seg), b = this.clockAt((i + 1) * seg); Captions.done.filter(l => !l.gap && l.ms >= a && l.ms < b).forEach(l => out.push({ ms: l.ms, who: [l.who, LANG_NAME[l.lang]].filter(Boolean).join("・"), text: l.text, zh: l.zh, live: true })); }
+    return out.sort((x, y) => x.ms - y.ms).map(l => Object.assign(l, { at: clock(l.ms) }));
+  },
+  text(lines) { return lines.map(l => "[" + l.at + "] " + l.who + (l.live ? "（即時字幕）" : "") + "\n" + l.text + (l.zh ? "\n→ " + l.zh : "")).join("\n\n"); },
+  async finish() {
+    this.finishing = true; $("live").hidden = true; $("setup").hidden = true; $("done").hidden = false; $("retry").hidden = true; this.errors = ""; Bridge.busy(true); this.drawSteps();
+    for (const [i, r] of Record.results) if (!r.ok) Record.results.set(i, { ok: false, tries: 0 });
+    try {
+      if (!this.meta.url) {
+        this.step = 1; this.drawSteps(); Record.pump();
+        while (Record.done() + Record.failed() < Record.total()) { if (!Bridge.origin) throw new Error("公司頁面已關閉。請從會議頁重新開啟錄音頁，就能接著整理。"); await wait(500); }
+        const lines = this.lines(); if (!lines.length) { this.empty = true; throw new Error("錄音裡沒有聽到有人說話，沒有內容可以建檔。"); }
+        this.step = 2; this.drawSteps();
+        const lost = []; for (const [i, r] of Record.results) if (!r.ok) lost.push(clock(this.clockAt(i * CFG.SEG * CFG.BLOCK / 10)) + " 起約 3 分鐘的錄音沒有整理成功，改用即時字幕。");
+        this.meta.url = (await Bridge.call("save", { sessionId: this.meta.sid, meetingDate: day(this.meta.startedAt), topic: this.meta.topic, mode: this.meta.mode, durationSec: this.frames / 10, notes: lost, lines: lines.map(l => ({ at: l.at, who: l.who, text: l.text, zh: l.zh, live: l.live })) }, 330)).url; await this.persist();
+      }
+      this.step = 3; this.drawSteps();
+      this.brief = await Bridge.call("brief", { sessionId: this.meta.sid, meetingDate: day(this.meta.startedAt), topic: this.meta.topic, transcript: this.text(this.lines()) }, 330);
+      this.step = 4; this.meta.state = "done"; await this.persist(); this.finishing = false; Bridge.busy(false); $("again").hidden = false; this.cleanUp();
+    } catch (e) { console.error(e); this.errors = e.message; $("retry").hidden = false; if (this.empty) { $("again").hidden = false; this.finishing = false; Bridge.busy(false); } }
+    this.drawSteps();
+  },
+  drawSteps() {
+    const names = ["用錄音整理正式紀錄（" + Record.done() + " / " + Record.total() + " 段）", "建立會議紀錄文件", "產生摘要、待辦與詢問清單"], list = $("steps"); list.textContent = "";
+    names.forEach((n, i) => { const k = i + 1, state = this.step > k ? ["good", "完成"] : this.step === k ? (this.errors ? ["bad", this.errors] : ["wait", "處理中…"]) : ["hint", "等待"], li = el("li", "", n + "　"); li.appendChild(el("span", state[0], state[1])); list.appendChild(li); });
+    const box = $("result"); box.textContent = "";
+    if (this.meta.url) { const a = el("a", "", "📄 開啟會議紀錄"); a.href = this.meta.url; a.target = "_blank"; a.rel = "noopener"; const p = el("p"); p.appendChild(a); p.appendChild(el("span", "hint", "　幾分鐘內會自動移到指定的資料夾")); box.appendChild(p); }
+    if (this.brief) {
+      const table = (title, head, rows, none) => { box.appendChild(el("h2", "", title)); if (!rows.length) return box.appendChild(el("p", "hint", none)); const t = el("table"), h = el("tr"); head.forEach(x => h.appendChild(el("th", "", x))); t.appendChild(h); rows.forEach(r => { const tr = el("tr"); r.forEach(x => tr.appendChild(el("td", "", String(x)))); t.appendChild(tr); }); box.appendChild(t); };
+      box.appendChild(el("p", "", this.brief.summary));
+      table("待辦事項", ["任務", "執行單位", "截止日"], this.brief.tasks.map(t => [t.taskName, t.unit, t.dueDate || "未定"]), "沒有明確待辦。");
+      table("待確認譯名", ["韓文", "暫用譯名", "次數", "要問的原因"], this.brief.terms.map(t => [t.ko, t.zh || "（未定）", t.count, t.reason]), "沒有新的專有名詞要問。");
+      if (this.brief.terms.length) { const b = el("button", "", "複製詢問清單"); b.type = "button"; b.style.marginTop = "10px"; b.onclick = async () => { await navigator.clipboard.writeText(this.brief.terms.map((t, i) => (i + 1) + ". " + t.ko + (t.zh ? "（暫譯：" + t.zh + "）" : "") + "\n   原句：" + t.quote + "\n   原因：" + t.reason).join("\n")); b.textContent = "已複製"; }; box.appendChild(b); box.appendChild(el("p", "hint", "同一份清單在「會議翻譯工具」試算表的「待確認譯名」分頁。填好「確認譯名」，下次開會前會自動加進術語庫。")); }
+    }
+    const i = this.info || this.liveInfo(); $("numbers").textContent = "即時字幕：譯文延遲" + (i.lag === null ? "沒有資料" : "中位數約 " + i.lag.toFixed(1) + " 秒") + "，換線 " + i.turns + " 次，沒有字幕的時間 " + i.gaps + " 秒。";
+  },
+  async saveAudio() {
+    const name = "錄音_" + day(this.meta.startedAt) + "_" + (this.meta.topic || "會議");
+    if (Mic.chunks.length) return save(new Blob(Mic.chunks, { type: Mic.recorder && Mic.recorder.mimeType || "audio/webm" }), name + ".webm");
+    const parts = []; for (const k of await Store.keys(this.meta.sid + "/b/")) parts.push(await Store.get(k)); if (parts.length) save(wav(parts), name + ".wav");
+  },
+  // 完成的會議保留最近 1 場的錄音，其他清掉
+  async cleanUp() { for (const k of await Store.keys("meeting/")) { const m = await Store.get(k); if (m && m.state === "done" && m.sid !== this.meta.sid) { await Store.drop(m.sid + "/"); await Store.drop(k); } } },
+  async findUnfinished() {
+    for (const k of (await Store.keys("meeting/")).reverse()) {
+      const m = await Store.get(k); if (!m || m.state === "done" || this.meta) continue;
+      if (!m.blocks) { await Store.drop(k); continue; }
+      const box = notice("m-draft", "有一場會議還沒整理完：" + day(m.startedAt) + " " + clock(m.startedAt).slice(0, 5) + "　" + (m.topic || "未命名") + "（約 " + Math.max(1, Math.round(m.blocks / 6)) + " 分鐘）　", "wait");
+      const go = el("button", "main", "接著整理"), no = el("button", "", "捨棄"); go.id = "resume-go"; go.type = no.type = "button"; go.disabled = !Bridge.origin; no.style.marginLeft = "8px";
+      go.onclick = () => this.resume(m); no.onclick = async () => { if (no.dataset.sure) { await Store.drop(m.sid + "/"); await Store.drop(k); notice("m-draft"); this.findUnfinished(); } else { no.dataset.sure = 1; no.textContent = "確定捨棄錄音？"; } };
+      box.append(go, no); return;
+    }
+  },
+  async resume(m) {
+    notice("m-draft"); Captions.reset(); Record.reset(m.sid); this.meta = { sid: m.sid, topic: m.topic, mode: m.mode, startedAt: m.startedAt, url: m.url, state: "stopped" };
+    this.frames = m.blocks * CFG.BLOCK; this.anchors = m.anchors; this.who = m.who || []; Captions.done = m.live || []; this.info = m.liveInfo; Record.blocks = m.blocks; Record.final = true;
+    for (const k of await Store.keys(m.sid + "/s/")) Record.results.set(Number(k.split("/").pop()), await Store.get(k));
+    this.finish();
+  }
+};
+App.init();
 </script>
 </body>
 </html>
