@@ -23,7 +23,7 @@ button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visib
 .mode{text-align:left;font-weight:400;background:#0d1526}.mode b{display:block}.mode[aria-pressed=true]{border-color:#7dcaea;background:#12283f}
 .msg{border-radius:10px;padding:11px 15px;border:1px solid #22345e;background:#111e33}.msg.bad{border-color:#6e2a22;background:#2b1210;color:#f0bdb5}.msg.wait{border-color:#6b5320;background:#2a2211;color:#f0dcb0}
 .live{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 270px}@media(max-width:860px){.live{grid-template-columns:1fr}}
-#feed{height:60vh;min-height:320px;overflow-y:auto;display:flex;flex-direction:column}#feed>:first-child{margin-top:auto}
+html{color-scheme:dark;scrollbar-color:#22345e #0d1526}#feed{height:60vh;min-height:320px;overflow-y:auto;display:flex;flex-direction:column}#feed>:first-child{margin-top:auto}
 .line{padding:10px 0;border-bottom:1px solid #1a2744}.line .head{font-size:12.5px;color:#94a3b8}.line .zh{font-size:18px;line-height:1.55}.line .orig{color:#94a3b8;font-size:14px}.line.now .zh,.line.now .orig{opacity:.8}
 .line.gap{color:#fef08a;font-size:14px}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #1a2744;font-size:14px}.stat:last-child{border:0}.stat span:first-child{color:#94a3b8}.stat b{text-align:right}
@@ -103,7 +103,11 @@ const s2t = new Map([...S2T[0]].map((c, i) => [c, [...S2T[1]][i]]));
 const HAN = "[\\u3400-\\u9fff]", KO = /[\uac00-\ud7a3\u1100-\u11ff\u3131-\u318e]/;
 // 辨識結果常把中文拆成一字一空格，也會出現簡體字
 const tidy = t => [...String(t || "").replace(new RegExp("(" + HAN + ")\\s+(?=" + HAN + "|[，。、！？,.!?])", "g"), "$1").replace(/([，。、！？])\s+/g, "$1")].map(c => s2t.get(c) || c).join("").trim();
-const langOf = t => KO.test(t) ? "ko" : /[\u3400-\u9fff]/.test(t) ? "zh" : /[a-z]/i.test(t) ? "en" : "";
+const count = (t, re) => (String(t).match(re) || []).length;
+// 一句裡混到別的文字時，看哪一種比較多；有日文假名就不是中文（開場雜音常被聽成日文）
+const langOf = t => { const ko = count(t, /[\uac00-\ud7a3]/g), zh = count(t, /[\u3400-\u9fff]/g), ja = count(t, /[\u3041-\u30fa]/g); return ko && ko * 2 >= zh ? "ko" : ja * 3 > zh ? "other" : zh ? "zh" : KO.test(t) ? "ko" : /[a-z]/i.test(t) ? "en" : ""; };
+// 模型偶爾會把語言標籤（例如 [zh-Hant>）寫進文字裡
+const plain = t => t.replace(/\[[a-z]{2,3}(-[A-Za-z]{2,4})?>/g, "");
 const LANG_NAME = { ko: "韓文", zh: "中文", en: "英文", other: "其他語言" };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 function notice(id, text, kind) { let e = $(id); if (!text) { if (e) e.remove(); return; } if (!e) { e = el("div"); e.id = id; e.setAttribute("role", "status"); $("msgs").appendChild(e); } e.className = "msg " + (kind || ""); e.textContent = text; return e; }
@@ -290,8 +294,8 @@ const Live = {
 
 /* ===== 字幕：原文與譯文分開到達，要配成同一句 ===== */
 const Captions = {
-  open: [], done: [], lags: [], delays: [], lastText: 0, heard: [], onset: 0, loudAt: 0,
-  reset() { Object.assign(this, { open: [], done: [], lags: [], delays: [], lastText: Date.now(), heard: [], onset: 0, loudAt: 0 }); },
+  open: [], done: [], lags: [], lastText: 0, heard: [], onset: 0, loudAt: 0,
+  reset() { Object.assign(this, { open: [], done: [], lags: [], lastText: Date.now(), heard: [], onset: 0, loudAt: 0 }); },
   hear(level) { this.heard.push([Date.now(), level[0] || 0, level[1] || 0]); if (this.heard.length > 150) this.heard.shift(); if (Math.max(level[0] || 0, level[1] || 0) > CFG.SPEECH) { const now = Date.now(); if (now - this.loudAt > 400) this.onset = now; this.loudAt = now; } },
   // 這句話開始後 1.5 秒內，哪一邊的聲音比較大
   speaker(at) { let mine = 0, theirs = 0; this.heard.forEach(h => { if (h[0] >= at && h[0] < at + 1500) { mine += h[1]; theirs += h[2]; } }); return theirs > mine ? "對方" : "我方"; },
@@ -300,22 +304,28 @@ const Captions = {
     const now = Date.now(), input = c.inputTranscription && c.inputTranscription.text, output = c.outputTranscription && c.outputTranscription.text;
     if (input) {
       let b = this.open.filter(x => x.session === session && !x.closed).pop();
-      if (b && b.orig && (now - b.inAt > 1800 || b.orig.length > 40 && /[.?!。？！]\s*$/.test(b.orig) && !/\d\.\s*$/.test(b.orig) || b.orig.length > 130)) { b.closed = now; b = null; }
+      if (b && b.orig && (now - b.inAt > 1800 || this.switched(b.orig, input) || b.orig.length > 40 && /[.?!。？！]\s*$/.test(b.orig) && !/\d\.\s*$/.test(b.orig) || b.orig.length > 130)) { b.closed = now; b = null; }
       if (!b) b = this.add(session);
-      b.orig += input; b.inAt = now; this.lastText = now;
+      b.orig = plain(b.orig + input); b.inAt = now; this.lastText = now;
     }
     if (output) {
       // 譯文給最早一句還沒翻完的外文；中文不會有譯文
       const list = this.open.filter(x => x.session === session && langOf(x.orig) !== "zh"), b = list.find((x, i) => i === list.length - 1 || !this.full(x, now)) || this.add(session);
-      if (!b.tran) { b.lag = (now - b.at) / 1000; if (b.lag > 0 && b.lag < 60) this.lags.push(b.lag); if (b.inAt) this.delays.push(now - b.born); }
-      b.tran += output; b.outAt = now; this.lastText = now;
+      if (!b.tran) { b.lag = (now - b.at) / 1000; if (b.lag > 0 && b.lag < 60) this.lags.push(b.lag); }
+      b.tran = plain(b.tran + output); b.outAt = now; this.lastText = now;
     }
     if (c.turnComplete) this.open.filter(x => x.session === session && !x.closed).forEach(x => x.closed = now);
     App.draw();
   },
-  // 這一句翻完了沒有：譯文停在句尾，而且已經過了平常的翻譯時間。中韓句數常常不同，不能用句數判斷
-  full(b, now) { return !!b.closed && !!b.tran && (/[.?!。？！]\s*$/.test(b.tran) && now - b.closed > this.delay() * 0.7 || now - b.outAt > 4000); },
-  delay() { const a = this.delays.slice(-9).sort((x, y) => x - y); return a.length ? Math.max(500, Math.min(6000, a[Math.floor(a.length / 2)])) : 1500; },
+  // 換了一種語言說話（韓文換中文、中文換韓文），就另起一句
+  switched(before, next) { const a = langOf(before), b = langOf(next), n = count(next, /[\uac00-\ud7a3\u3400-\u9fff]/g); return n > 1 && (a === "ko" && b === "zh" || a === "zh" && b === "ko"); },
+  // 這一句翻完了沒有。實測：譯文約每秒來一次，緊跟在原文後面。所以「原文收完之後，譯文又到過，而且停在句尾」就是翻完了；
+  // 原文太長被切在半句時，停在逗號也算；都等不到就最多等 4 秒
+  full(b, now) {
+    if (!b.closed || !b.tran) return false;
+    const whole = /[.?!。？！]\s*$/.test(b.orig), after = b.outAt > b.inAt;
+    return after && /[.?!。？！]\s*$/.test(b.tran) || after && !whole && b.outAt > b.closed && /[，、,]\s*$/.test(b.tran) || now - Math.max(b.closed, b.outAt) > 4000;
+  },
   tick() {
     const now = Date.now(); let moved = false;
     this.open.forEach(b => { if (!b.closed && now - Math.max(b.inAt, b.outAt, b.born) > 2500) b.closed = now; });
@@ -367,12 +377,15 @@ const Record = {
     const list = [], seg = CFG.SEG * CFG.BLOCK / 10, flat = t => t.replace(/[\s\p{P}]/gu, "").toLowerCase();
     // 寧可重複也不要漏：數字不同就是不同的句子；其餘要幾乎一樣才算重複
     const digits = t => (t.match(/\d+/g) || []).join(), pairs = t => new Set([...t].slice(1).map((c, i) => t[i] + c));
+    const inside = (a, b) => { const p = "," + (a.match(/\d+/g) || []).join() + ",", q = "," + (b.match(/\d+/g) || []).join() + ","; return p !== ",," && q !== ",," && (p.includes(q) || q.includes(p)); };
     const same = (a, b) => {
-      if (digits(a) !== digits(b)) return false;
-      a = flat(a); b = flat(b); const short = Math.min(a.length, b.length), long = Math.max(a.length, b.length);
+      const equal = digits(a) === digits(b); a = flat(a); b = flat(b); const short = Math.min(a.length, b.length), long = Math.max(a.length, b.length);
+      const x = pairs(a), y = pairs(b), both = [...x].filter(k => y.has(k)).length;
+      // 長句前後多聽到幾個字（例如多一個「9 月」）仍是同一句；數字不能互相矛盾
+      if (!equal) return short >= 20 && short > long * 0.7 && inside(a, b) && both / Math.min(x.size, y.size) > 0.7;
       if (short < 2 || short < long * 0.4) return a === b;
       if (a.includes(b) || b.includes(a)) return true;
-      const x = pairs(a), y = pairs(b); return [...x].filter(k => y.has(k)).length / Math.max(x.size, y.size) > 0.75;
+      return both / Math.max(x.size, y.size) > 0.75;
     };
     for (const [i, r] of [...this.results].sort((a, b) => a[0] - b[0])) if (r.ok) r.lines.forEach(l => { if (l.t >= i * seg && l.t < (i + 1) * seg) list.push(l); });
     for (const [i, r] of this.results) if (r.ok) r.lines.forEach(l => { const near = l.t >= i * seg - 4 && l.t < i * seg || l.t >= (i + 1) * seg && l.t < (i + 1) * seg + 4; if (near && !list.some(x => Math.abs(x.t - l.t) < 12 && same(x.text, l.text))) list.push(l); });
