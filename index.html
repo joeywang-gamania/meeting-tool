@@ -105,7 +105,7 @@ const HAN = "[\\u3400-\\u9fff]", KO = /[\uac00-\ud7a3\u1100-\u11ff\u3131-\u318e]
 const tidy = t => [...String(t || "").replace(new RegExp("(" + HAN + ")\\s+(?=" + HAN + "|[，。、！？,.!?])", "g"), "$1").replace(/([，。、！？])\s+/g, "$1")].map(c => s2t.get(c) || c).join("").trim();
 const count = (t, re) => (String(t).match(re) || []).length;
 // 一句裡混到別的文字時，看哪一種比較多；有日文假名就不是中文（開場雜音常被聽成日文）
-const langOf = t => { const ko = count(t, /[\uac00-\ud7a3]/g), zh = count(t, /[\u3400-\u9fff]/g), ja = count(t, /[\u3041-\u30fa]/g); return ko && ko * 2 >= zh ? "ko" : ja * 3 > zh ? "other" : zh ? "zh" : KO.test(t) ? "ko" : /[a-z]/i.test(t) ? "en" : ""; };
+const langOf = t => { const ko = count(t, /[\uac00-\ud7a3]/g), zh = count(t, /[\u3400-\u9fff]/g), ja = count(t, /[\u3041-\u30fa]/g); return ko && ko * 2 >= zh ? "ko" : ja * 3 > zh ? "other" : zh ? "zh" : KO.test(t) ? "ko" : /[\u00c0-\u024f\u1ea0-\u1ef9\u0e00-\u0e7f]/.test(t) ? "other" : /[a-z]/i.test(t) ? "en" : ""; };
 // 模型偶爾會把語言標籤（例如 [zh-Hant>）寫進文字裡
 const plain = t => t.replace(/\[[a-z]{2,3}(-[A-Za-z]{2,4})?>/g, "");
 const LANG_NAME = { ko: "韓文", zh: "中文", en: "英文", other: "其他語言" };
@@ -336,7 +336,7 @@ const Captions = {
     }
     if (moved) App.draw();
   },
-  push(b) { const text = tidy(b.orig), zh = tidy(b.tran); if (text || zh) { this.done.push({ ms: b.at, at: clock(b.at), who: b.who, lang: langOf(text) || "other", text, zh: langOf(text) === "zh" ? "" : zh }); App.changed(); } },
+  push(b) { const text = tidy(b.orig), zh = tidy(b.tran), last = this.done[this.done.length - 1]; if (!text && zh && last && last.lang === "zh" && last.text.endsWith(zh)) return; if (text || zh) { this.done.push({ ms: b.at, at: clock(b.at), who: b.who, lang: langOf(text) || "other", text, zh: langOf(text) === "zh" ? "" : zh }); App.changed(); } },
   ended(session) { const now = Date.now(); this.open.forEach(b => { if (b.session === session && !b.closed) b.closed = now; }); },
   flush() { this.open.splice(0).forEach(b => this.push(b)); },
   gap(seconds) { this.done.push({ ms: Date.now(), at: clock(Date.now()), gap: Math.round(seconds), text: "這裡約有 " + Math.round(seconds) + " 秒沒有字幕，正式紀錄會用錄音補上" }); App.changed(); },
@@ -374,7 +374,7 @@ const Record = {
   spoken(parts) { let loud = 0; for (const p of parts) { const a = new Int16Array(p); for (let i = 0; i + CFG.FRAME <= a.length; i += CFG.FRAME) { let s = 0; for (let k = 0; k < CFG.FRAME; k += 4) s += (a[i + k] / 32768) ** 2; if (Math.sqrt(s / (CFG.FRAME / 4)) > CFG.SPEECH / 2) loud++; } } return loud >= 3; },
   // 接縫兩邊各有 10 秒重疊：每段只取自己範圍內的句子；範圍外 4 秒內的，隔壁段沒有才補上
   merge() {
-    const list = [], seg = CFG.SEG * CFG.BLOCK / 10, flat = t => t.replace(/[\s\p{P}]/gu, "").toLowerCase();
+    const list = [], from = new Map(), seg = CFG.SEG * CFG.BLOCK / 10, flat = t => t.replace(/[\s\p{P}]/gu, "").toLowerCase();
     // 寧可重複也不要漏：數字不同就是不同的句子；其餘要幾乎一樣才算重複
     const digits = t => (t.match(/\d+/g) || []).join(), pairs = t => new Set([...t].slice(1).map((c, i) => t[i] + c));
     const inside = (a, b) => { const p = "," + (a.match(/\d+/g) || []).join() + ",", q = "," + (b.match(/\d+/g) || []).join() + ","; return p !== ",," && q !== ",," && (p.includes(q) || q.includes(p)); };
@@ -387,10 +387,20 @@ const Record = {
       if (a.includes(b) || b.includes(a)) return true;
       return both / Math.max(x.size, y.size) > 0.75;
     };
-    for (const [i, r] of [...this.results].sort((a, b) => a[0] - b[0])) if (r.ok) r.lines.forEach(l => { if (l.t >= i * seg && l.t < (i + 1) * seg) list.push(l); });
-    for (const [i, r] of this.results) if (r.ok) r.lines.forEach(l => { const near = l.t >= i * seg - 4 && l.t < i * seg || l.t >= (i + 1) * seg && l.t < (i + 1) * seg + 4; if (near && !list.some(x => Math.abs(x.t - l.t) < 12 && same(x.text, l.text))) list.push(l); });
+    for (const [i, r] of [...this.results].sort((a, b) => a[0] - b[0])) if (r.ok) r.lines.forEach(l => { if (l.t >= i * seg && l.t < (i + 1) * seg) { list.push(l); from.set(l, i); } });
+    for (const [i, r] of this.results) if (r.ok) r.lines.forEach(l => { const near = l.t >= i * seg - 4 && l.t < i * seg || l.t >= (i + 1) * seg && l.t < (i + 1) * seg + 4; if (near && !list.some(x => Math.abs(x.t - l.t) < 12 && same(x.text, l.text))) { list.push(l); from.set(l, i); } });
     list.sort((a, b) => a.t - b.t);
-    return list.filter((l, n) => !list.slice(Math.max(0, n - 3), n).some(x => Math.abs(l.t / seg - Math.round(l.t / seg)) * seg < 6 && Math.abs(x.t - l.t) < 5 && same(x.text, l.text)));
+    const kept = list.filter((l, n) => !list.slice(Math.max(0, n - 3), n).some(x => Math.abs(l.t / seg - Math.round(l.t / seg)) * seg < 6 && Math.abs(x.t - l.t) < 5 && same(x.text, l.text)));
+    // 兩段在接縫各切了一半的句子：短的那句如果已經包在隔壁段的長句裡，就不再列一次。同一段裡的重複是真的講了兩次，不動
+    const covers = (x, l) => {
+      if (from.get(x) === from.get(l)) return false;
+      const edge = Math.max(from.get(x), from.get(l)) * seg, near = seg / 15, a = flat(x.text), b = flat(l.text);
+      if (Math.abs(x.t - l.t) > near || Math.abs(x.t - edge) > seg / 9 || Math.abs(l.t - edge) > near || b.length < 2 || b.length >= a.length) return false;
+      const nums = x.text.match(/\d+/g) || []; if ((l.text.match(/\d+/g) || []).some(n => !nums.includes(n))) return false;
+      if (b.length < 6) return Math.abs(x.t - l.t) <= near / 3 && a.startsWith(b);
+      const p = pairs(a), q = [...pairs(b)]; return q.filter(k => p.has(k)).length / q.length > 0.8;
+    };
+    return kept.filter(l => !kept.some(x => covers(x, l)));
   }
 };
 
